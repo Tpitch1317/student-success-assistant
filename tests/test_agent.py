@@ -153,3 +153,20 @@ def test_quiz_strips_repeated_label_from_questions(pack):
                      "answer_index": 1, "citation": "[ch3.pptx, slide 2]"}])
     a, _ = agent(pack, [q])
     assert a.quiz("emergency fund", n=1).quiz[0]["question"] == "How many months?"
+
+
+def test_materials_lists_decks_with_slide_counts(pack):
+    a, _ = agent(pack)
+    mats = a.materials()
+    assert {"source": "ch3.pptx", "title": "ch3", "slides": 1} in mats and all("evil" not in m["source"] for m in mats)
+
+
+def test_summarize_cites_only_that_deck(pack):
+    a, m = agent(pack, ["Key idea: 3-6 months [ch3.pptx, slide 2]."])
+    r = a.summarize("ch3.pptx")
+    assert r.citations == ["[ch3.pptx, slide 2]"] and "ch8.pptx" not in m.calls[0][-1].content
+
+
+def test_summarize_unknown_deck(pack):
+    a, m = agent(pack)
+    assert a.summarize("nope.pptx").kind == "error" and m.calls == []

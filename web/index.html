@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Course Portal (prototype)</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <div class="shell">
+    <div class="host">
+      <header class="topbar">
+        <div class="brand">
+          <span class="host-mark" aria-hidden="true">CP</span>
+          <span>Course Portal <small>stand-in for Brightspace</small></span>
+        </div>
+        <label class="course-select">
+          <span class="sr-only">Course</span>
+          <select id="course"></select>
+        </label>
+        <button id="openPanel" class="ssa-launch" aria-controls="panel" aria-expanded="true">
+          <span class="ssa-badge" aria-hidden="true">SSA</span><span class="launch-label">Student Success Assistant</span>
+        </button>
+      </header>
+
+      <section class="banner">
+        <h1 id="courseName">Loading course…</h1>
+        <p id="instructor" class="banner-sub"></p>
+      </section>
+
+      <nav class="tabs" aria-label="Course navigation">
+        <a href="#home" data-tab="home">Course Home</a>
+        <a href="#content" data-tab="content">Content</a>
+        <a href="#calendar" data-tab="calendar">Calendar</a>
+        <a href="#grades" data-tab="grades">Grades</a>
+      </nav>
+
+      <main id="view" class="view" tabindex="-1"></main>
+
+      <footer class="footer">Prototype of a Brightspace add-on. Not affiliated with D2L or Western University. Course materials are used for personal study only.</footer>
+    </div>
+
+    <aside id="panel" class="panel" aria-label="Student Success Assistant">
+      <div class="panel-head">
+        <span class="ssa-badge" aria-hidden="true">SSA</span>
+        <div class="panel-title">
+          <strong>Student Success Assistant</strong>
+          <small>Answers only from this course's materials</small>
+        </div>
+        <button id="closePanel" class="icon" aria-label="Close assistant">×</button>
+      </div>
+      <div id="log" class="log" aria-live="polite"></div>
+      <div class="panel-tools">
+        <button class="chip-btn" data-action="plan">Study plan</button>
+        <button class="chip-btn" data-action="quiz">Practice quiz</button>
+      </div>
+      <form id="ask" class="ask">
+        <textarea id="msg" rows="2" maxlength="4000" placeholder="Ask about this course…" required></textarea>
+        <button type="submit" id="send" class="ssa-btn">Ask</button>
+      </form>
+    </aside>
+  </div>
+  <script src="/static/app.js"></script>
+</body>
+</html>

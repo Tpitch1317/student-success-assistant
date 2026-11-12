@@ -88,3 +88,16 @@ Measure tokens per typical interaction from logs; price them on Claude (Haiku/So
 - Check Gemini free-tier limits and data terms at build time.
 - AI use statement: tools used and how (Claude Code for code generation, drafting).
 - Keep individual report and cost analysis separate from the group deck.
+
+## 10. Addendum: website design (grill-me session, 2026-11-12)
+
+Decisions:
+1. Look matters: keep an LMS portal frame.
+2. All four nav tabs work. Course Home; Content (deck list with slide counts, click to summarize with citations); Calendar (full schedule, past and upcoming, with deadline notes); Grades (practice-quiz history and weak topics, labelled "Practice only, not your official grades").
+3. Two layers: a neutral host page as a stand-in for Brightspace, and the Student Success Assistant as a branded add-on. Footer: "Prototype of a Brightspace add-on. Not affiliated with D2L or Western." No OWL/Brightspace logos and no Western purple (#4F2683).
+4. Assistant is a docked right-side panel on every tab, opened from a header button. It widens for quizzes and becomes full-screen on phones.
+5. Course Home: course banner (name, instructor, office hours), Upcoming (next 2-3 weeks with notes), progress snapshot (memory; prompt to enable when off), quick actions (study plan, practice quiz, ask about this week) that open the panel. No announcements feed (no data; would be fabricated).
+6. Visual identity: neutral host (white/light grey, slate top bar); add-on accent violet #6D4AFF; light mode default, dark mode follows the system; "SSA" initials badge.
+7. Fully functioning: every control works and is tested. Demo order: home → cited answer → refusal and referral → Content summary → quiz → Grades → Calendar and plan → identity (persona.md).
+
+Risks: claude -p latency (6-10 s) needs a clear thinking state; deck summaries use slide titles and key slides (decks run to about 120 slides); Pro usage limits during testing.

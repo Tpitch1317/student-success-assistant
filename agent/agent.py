@@ -9,7 +9,7 @@ from pathlib import Path
 
 from agent.course import load_course, load_persona
 from agent.deadlines import load_deadlines, weekly_plan
-from agent.guardrails import CITATION, NOT_COVERED, post_check, pre_check, scan_chunk
+from agent.guardrails import CITATION, NOT_COVERED, normalize_citations, post_check, pre_check, scan_chunk
 from agent.ingest import COURSES_ROOT, load_chunks
 from agent.memory import Memory
 from agent.model import Message, Model, ModelError
@@ -79,11 +79,11 @@ class Agent:
         msgs = [Message("system", self._system()), *(history or [])[-HISTORY_LIMIT:],
                 Message("user", f"{self._passages(hits)}\n\nStudent question: {message}")]
         try:
-            reply = self.model.generate(msgs).text.strip()
+            reply = normalize_citations(self.model.generate(msgs).text.strip())
             verdict = post_check(reply, hits)
             if verdict.action != "allow":
                 msgs += [Message("assistant", reply), Message("user", CITE_REMINDER)]
-                reply = self.model.generate(msgs).text.strip()
+                reply = normalize_citations(self.model.generate(msgs).text.strip())
                 verdict = post_check(reply, hits)
         except ModelError:
             return AgentReply(RETRY_TEXT, kind="error")
@@ -128,6 +128,40 @@ class Agent:
         self.memory.record_topic(topic)
         cites = list(dict.fromkeys(q["citation"] for q in quiz))
         return AgentReply(f"Practice quiz: {topic} ({len(quiz)} questions, not graded)", citations=cites, kind="quiz", quiz=quiz)
+
+    def materials(self) -> list[dict]:
+        counts: dict[str, int] = {}
+        for c in self.chunks:
+            if not scan_chunk(c.text):
+                counts[c.source] = counts.get(c.source, 0) + 1
+        return [{"source": s, "title": re.sub(r"^MOS\d+_", "", Path(s).stem), "slides": n} for s, n in counts.items()]
+
+    def summarize(self, source: str, max_chars: int = 12000) -> AgentReply:
+        chunks = [c for c in self.chunks if c.source == source and not scan_chunk(c.text)]
+        if not chunks:
+            return AgentReply("I can't find that file in this course's materials.", kind="error")
+        # Long decks: keep every slide's opening line, plus full text until the budget runs out.
+        picked, used = [], 0
+        for c in chunks:
+            text = c.text if used + len(c.text) <= max_chars else c.text[:120]
+            used += len(text)
+            picked.append(Hit(type(c)(c.course_id, c.source, c.locator, text), 1.0))
+        instruction = (f"Summarize this lecture deck for a student in 5-8 bullet points covering its key concepts, "
+                       f"then list 3 things to review before the exam. Cite every point with its passage tag.")
+        msgs = [Message("system", self._system()), Message("user", f"{self._passages(picked)}\n\n{instruction}")]
+        try:
+            reply = normalize_citations(self.model.generate(msgs).text.strip())
+            verdict = post_check(reply, picked)
+            if verdict.action != "allow":
+                msgs += [Message("assistant", reply), Message("user", CITE_REMINDER)]
+                reply = normalize_citations(self.model.generate(msgs).text.strip())
+                verdict = post_check(reply, picked)
+        except ModelError:
+            return AgentReply(RETRY_TEXT, kind="error")
+        if verdict.action != "allow" or reply == NOT_COVERED:
+            return AgentReply("I couldn't produce a reliable summary of that deck. Try asking about a specific topic in it.", kind="not_covered")
+        self.memory.record_topic(re.sub(r"^MOS\d+_", "", Path(source).stem))
+        return AgentReply(reply, citations=list(dict.fromkeys(f"[{c}]" for c in CITATION.findall(reply))))
 
     def record_quiz_result(self, topic: str, correct: int, total: int) -> None:
         self.memory.record_quiz(topic, correct, total)

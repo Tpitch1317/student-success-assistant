@@ -55,3 +55,13 @@ def test_summary_contains_topics_only_no_free_text(tmp_path):
     m.set_consent(True)
     m.record_topic("budgeting")
     assert m.summary().count("\n") <= 2 and "@" not in m.summary()
+
+
+def test_progress_reports_topics_quizzes_and_weak(tmp_path):
+    m = Memory("c1", root=tmp_path)
+    m.set_consent(True)
+    m.record_topic("taxes")
+    m.record_topic("taxes")
+    m.record_quiz("mortgages", 1, 5)
+    p = m.progress()
+    assert p["consent"] and p["topics"] == ["taxes"] and p["weak_topics"] == ["mortgages"] and p["quizzes"][0]["total"] == 5

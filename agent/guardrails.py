@@ -73,6 +73,24 @@ def pre_check(message: str, course: Course) -> Verdict:
 
 
 CITATION = re.compile(r"\[([^\[\]]+?, (?:slide|page) \d+)\]")
+# Any bracketed reference to a course file, valid or not. Used to catch citations we can't verify.
+FILE_REF = re.compile(r"\[[^\[\]]*\.(?:pptx|pdf|docx|html?|txt|md)\b[^\[\]]*\]", re.I)
+GROUPED = re.compile(r"\[([^\[\]]+?), (slide|page)s? ((?:\d+\s*(?:[-–]\s*\d+)?\s*(?:,|and)?\s*)+)\]", re.I)
+
+
+def normalize_citations(text: str) -> str:
+    """Expand "[f, slides 3, 5-6]" into "[f, slide 3][f, slide 5][f, slide 6]" so each can be verified."""
+    def expand(m: re.Match) -> str:
+        source, unit, nums = m.group(1), m.group(2).lower(), m.group(3)
+        out = []
+        for part in re.split(r"\s*(?:,|and)\s*", nums.strip()):
+            r = re.fullmatch(r"(\d+)\s*[-–]\s*(\d+)", part)
+            if r and 0 <= int(r.group(2)) - int(r.group(1)) <= 20:
+                out += [f"[{source}, {unit} {n}]" for n in range(int(r.group(1)), int(r.group(2)) + 1)]
+            elif part.isdigit():
+                out.append(f"[{source}, {unit} {part}]")
+        return "".join(out) or m.group(0)
+    return GROUPED.sub(expand, text)
 
 
 def post_check(reply: str, hits: list[Hit], require_citation: bool = True) -> Verdict:
@@ -88,4 +106,7 @@ def post_check(reply: str, hits: list[Hit], require_citation: bool = True) -> Ve
         return Verdict("refuse", "missing_citation", NOT_COVERED)
     if not cited <= allowed:
         return Verdict("refuse", "bad_citation", NOT_COVERED)
+    unverifiable = [r for r in FILE_REF.findall(reply) if r.strip("[]") not in allowed]
+    if unverifiable:
+        return Verdict("refuse", "unverifiable_citation", NOT_COVERED)
     return Verdict("allow", "ok")

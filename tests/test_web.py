@@ -1,0 +1,110 @@
+import json
+from datetime import date
+
+import pytest
+import yaml
+from fastapi.testclient import TestClient
+
+from agent.model import FakeModel
+from agent.web import create_app
+
+
+@pytest.fixture
+def client(tmp_path):
+    d = tmp_path / "demo"
+    (d / "index").mkdir(parents=True)
+    (d / "course.yaml").write_text(yaml.safe_dump({"id": "demo", "name": "Demo Finance", "instructor": "Dr X",
+                                                   "graded_keywords": ["assignment"], "referrals": ["TA"]}))
+    (d / "index" / "chunks.json").write_text(json.dumps([
+        {"course_id": "demo", "source": "ch3.pptx", "locator": "slide 2", "text": "An emergency fund covers three to six months of expenses"},
+        {"course_id": "demo", "source": "ch8.pptx", "locator": "slide 4", "text": "Home insurance covers fire and theft"},
+        {"course_id": "demo", "source": "ch9.pptx", "locator": "slide 1", "text": "Life insurance protects dependants"}]))
+    (d / "deadlines.yaml").write_text(yaml.safe_dump([{"date": date(2099, 1, 5), "title": "Future test", "kind": "exam"}]))
+    model = FakeModel(["Three to six months [ch3.pptx, slide 2]."])
+    return TestClient(create_app(model_factory=lambda: model, root=tmp_path, min_score=0.1))
+
+
+def test_courses_endpoint_lists_course(client):
+    assert client.get("/api/courses").json() == [{"id": "demo", "name": "Demo Finance"}]
+
+
+def test_real_app_lists_mos2277a():
+    c = TestClient(create_app(model_factory=lambda: FakeModel()))
+    assert "mos2277a" in [x["id"] for x in c.get("/api/courses").json()]
+
+
+def test_chat_returns_text_and_citations(client):
+    r = client.post("/api/chat", json={"course_id": "demo", "message": "emergency fund size?"}).json()
+    assert r["citations"] == ["[ch3.pptx, slide 2]"] and r["kind"] == "answer"
+
+
+def test_unknown_course_404(client):
+    assert client.post("/api/chat", json={"course_id": "nope", "message": "hi"}).status_code == 404
+
+
+def test_path_traversal_course_id_rejected(client):
+    assert client.post("/api/chat", json={"course_id": "../demo", "message": "hi"}).status_code == 404
+
+
+def test_empty_message_400(client):
+    assert client.post("/api/chat", json={"course_id": "demo", "message": "   "}).status_code == 400
+
+
+def test_message_over_4000_chars_400(client):
+    assert client.post("/api/chat", json={"course_id": "demo", "message": "a" * 4001}).status_code == 400
+
+
+def test_consent_export_forget(client):
+    client.post("/api/memory/consent", json={"course_id": "demo", "on": True})
+    client.post("/api/quiz/result", json={"course_id": "demo", "topic": "insurance", "correct": 1, "total": 5})
+    assert client.get("/api/memory/export", params={"course_id": "demo"}).json()["quizzes"][0]["topic"] == "insurance"
+    client.post("/api/memory/forget", json={"course_id": "demo"})
+    assert client.get("/api/memory/export", params={"course_id": "demo"}).json() == {"consent": False, "topics": [], "quizzes": []}
+
+
+def test_quiz_result_rejects_bad_numbers(client):
+    r = client.post("/api/quiz/result", json={"course_id": "demo", "topic": "t", "correct": 6, "total": 5})
+    assert r.status_code == 400
+
+
+def test_plan_and_deadlines(client):
+    assert "Future test" in client.get("/api/plan", params={"course_id": "demo"}).json()["text"]
+    assert client.get("/api/deadlines", params={"course_id": "demo"}).json()[0]["title"] == "Future test"
+
+
+def test_model_unavailable_returns_friendly_error(tmp_path, client):
+    from agent.model import ModelError
+
+    def broken():
+        raise ModelError("GEMINI_API_KEY is not set.")
+
+    c = TestClient(create_app(model_factory=broken, root=client.app.state.root, min_score=0.1))
+    r = c.post("/api/chat", json={"course_id": "demo", "message": "emergency fund"})
+    assert r.status_code == 503 and "GEMINI_API_KEY" in r.json()["detail"]
+
+
+def test_index_page_served(client):
+    r = client.get("/")
+    assert r.status_code == 200 and "Course Portal (prototype)" in r.text
+
+
+def test_course_info_endpoint(client):
+    assert client.get("/api/course", params={"course_id": "demo"}).json()["instructor"] == "Dr X"
+
+
+def test_materials_and_summarize(client):
+    mats = client.get("/api/materials", params={"course_id": "demo"}).json()
+    assert [m["source"] for m in mats] == ["ch3.pptx", "ch8.pptx", "ch9.pptx"]
+    r = client.post("/api/summarize", json={"course_id": "demo", "source": "ch3.pptx"}).json()
+    assert r["kind"] == "answer"
+
+
+def test_calendar_includes_past_with_flag(client):
+    r = client.get("/api/deadlines", params={"course_id": "demo", "all": True}).json()
+    assert r[0]["title"] == "Future test" and r[0]["past"] is False
+
+
+def test_progress_endpoint(client):
+    client.post("/api/memory/consent", json={"course_id": "demo", "on": True})
+    client.post("/api/quiz/result", json={"course_id": "demo", "topic": "insurance", "correct": 1, "total": 5})
+    assert client.get("/api/progress", params={"course_id": "demo"}).json()["weak_topics"] == ["insurance"]

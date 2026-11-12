@@ -79,6 +79,12 @@ class Memory:
                        for r in db.execute("SELECT topic, correct, total, ts FROM quizzes ORDER BY rowid")]
         return {"consent": self.has_consent(), "topics": topics, "quizzes": quizzes}
 
+    def progress(self) -> dict:
+        data = self.export()
+        topics = list(dict.fromkeys(t["topic"] for t in data["topics"]))
+        return {"consent": data["consent"], "topics": topics, "quizzes": data["quizzes"],
+                "weak_topics": self._weak_topics() if data["consent"] else []}
+
     def forget(self) -> None:
         with self._db() as db:
             db.executescript("DELETE FROM topics; DELETE FROM quizzes; DELETE FROM meta;")
