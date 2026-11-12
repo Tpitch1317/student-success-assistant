@@ -92,6 +92,7 @@ def test_claude_cli_parses_json_and_usage(tmp_path):
     assert (r.text, r.input_tokens, r.output_tokens) == ("cli hello", 16, 4)
     cmd = calls["cmd"]
     assert cmd[:2] == ["claude", "-p"] and "--tools" in cmd and cmd[cmd.index("--tools") + 1] == ""
+    assert cmd[cmd.index("--setting-sources") + 1] == ""  # no user plugins/hooks leak into the agent
     assert "--no-session-persistence" in cmd and cmd[cmd.index("--system-prompt") + 1] == "SYS"
     assert "Q2" in calls["kw"]["input"] and "A1" in calls["kw"]["input"]
     assert calls["kw"]["cwd"] != str(tmp_path.parent.parent)  # runs in an empty scratch dir

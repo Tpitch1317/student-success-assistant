@@ -110,7 +110,7 @@ class ClaudeCliModel:
         system = "\n\n".join(m.content for m in messages if m.role == "system")
         convo = "\n\n".join(f"{'Student' if m.role == 'user' else 'Assistant'}: {m.content}" for m in messages if m.role != "system")
         cmd = ["claude", "-p", "--output-format", "json", "--tools", "", "--disable-slash-commands",
-               "--no-session-persistence", "--model", self.model, "--system-prompt", system]
+               "--no-session-persistence", "--setting-sources", "", "--model", self.model, "--system-prompt", system]
         with tempfile.TemporaryDirectory() as scratch:
             try:
                 p = self.runner(cmd, input=convo, capture_output=True, text=True, timeout=self.timeout, cwd=scratch)
