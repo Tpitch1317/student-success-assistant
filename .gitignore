@@ -1,0 +1,11 @@
+.venv/
+.env
+courses/*/materials/
+courses/*/index/
+courses/*/memory.db
+knowledge/
+usage.jsonl
+dist/
+.superpowers/
+__pycache__/
+.pytest_cache/
