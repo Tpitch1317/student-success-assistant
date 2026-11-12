@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import json
 import os
+import subprocess
+import tempfile
 import time
 from dataclasses import dataclass
 from pathlib import Path
@@ -94,6 +96,43 @@ class OllamaModel:
         return reply
 
 
+class ClaudeCliModel:
+    """Personal-use prototype backend: the official `claude -p` command on the user's own machine.
+
+    Tools, slash commands and session persistence are off and it runs in an empty scratch
+    directory, so it behaves as a plain text model, not as an agent with file access.
+    """
+
+    def __init__(self, model: str = "haiku", runner=subprocess.run, usage_log: Path = USAGE_LOG, timeout: int = 180):
+        self.model, self.runner, self.usage_log, self.timeout = model, runner, usage_log, timeout
+
+    def generate(self, messages: list[Message]) -> Reply:
+        system = "\n\n".join(m.content for m in messages if m.role == "system")
+        convo = "\n\n".join(f"{'Student' if m.role == 'user' else 'Assistant'}: {m.content}" for m in messages if m.role != "system")
+        cmd = ["claude", "-p", "--output-format", "json", "--tools", "", "--disable-slash-commands",
+               "--no-session-persistence", "--model", self.model, "--system-prompt", system]
+        with tempfile.TemporaryDirectory() as scratch:
+            try:
+                p = self.runner(cmd, input=convo, capture_output=True, text=True, timeout=self.timeout, cwd=scratch)
+            except FileNotFoundError as e:
+                raise ModelError("Claude Code is not installed or not on PATH (needed for the claude-cli provider).") from e
+            except subprocess.TimeoutExpired as e:
+                raise ModelError("claude -p timed out.", retryable=True) from e
+        try:
+            data = json.loads(p.stdout)
+        except json.JSONDecodeError as e:
+            raise ModelError("claude -p returned unreadable output.", retryable=True) from e
+        if data.get("is_error") or p.returncode != 0:
+            msg = str(data.get("result", "unknown error"))
+            hint = " Run `claude` in a terminal and log in with /login." if "log" in msg.lower() else ""
+            raise ModelError(f"claude -p failed: {msg}.{hint}", retryable="limit" in msg.lower())
+        u = data.get("usage", {})
+        inp = u.get("input_tokens", 0) + u.get("cache_read_input_tokens", 0) + u.get("cache_creation_input_tokens", 0)
+        reply = Reply(data.get("result", ""), inp, u.get("output_tokens", 0))
+        _log_usage(self.usage_log, "claude-cli", self.model, reply)
+        return reply
+
+
 class FakeModel:
     """Test double: returns queued responses in order."""
 
@@ -127,4 +166,6 @@ def get_model() -> Model:
         return GeminiModel(key, os.environ.get("GEMINI_MODEL") or DEFAULT_GEMINI_MODEL)
     if provider == "ollama":
         return OllamaModel(os.environ.get("OLLAMA_MODEL") or "llama3.1:8b")
+    if provider == "claude-cli":
+        return ClaudeCliModel(os.environ.get("CLAUDE_CLI_MODEL") or "haiku")
     raise ModelError(f"Unknown or unconfigured MODEL_PROVIDER: {provider}")

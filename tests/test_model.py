@@ -74,3 +74,45 @@ def test_ollama_down_raises_retryable(tmp_path):
     with pytest.raises(ModelError) as e:
         m.generate(MSGS)
     assert e.value.retryable is True
+
+
+def test_claude_cli_parses_json_and_usage(tmp_path):
+    from agent.model import ClaudeCliModel
+
+    calls = {}
+
+    def fake_run(cmd, **kw):
+        calls["cmd"], calls["kw"] = cmd, kw
+        out = json.dumps({"is_error": False, "result": "cli hello",
+                          "usage": {"input_tokens": 10, "cache_read_input_tokens": 5, "cache_creation_input_tokens": 1, "output_tokens": 4}})
+        return type("P", (), {"returncode": 0, "stdout": out, "stderr": ""})()
+
+    m = ClaudeCliModel("haiku", runner=fake_run, usage_log=tmp_path / "u.jsonl")
+    r = m.generate([Message("system", "SYS"), Message("user", "Q1"), Message("assistant", "A1"), Message("user", "Q2")])
+    assert (r.text, r.input_tokens, r.output_tokens) == ("cli hello", 16, 4)
+    cmd = calls["cmd"]
+    assert cmd[:2] == ["claude", "-p"] and "--tools" in cmd and cmd[cmd.index("--tools") + 1] == ""
+    assert "--no-session-persistence" in cmd and cmd[cmd.index("--system-prompt") + 1] == "SYS"
+    assert "Q2" in calls["kw"]["input"] and "A1" in calls["kw"]["input"]
+    assert calls["kw"]["cwd"] != str(tmp_path.parent.parent)  # runs in an empty scratch dir
+
+
+def test_claude_cli_not_logged_in_is_clear_error(tmp_path):
+    from agent.model import ClaudeCliModel
+
+    def fake_run(cmd, **kw):
+        out = json.dumps({"is_error": True, "result": "Not logged in · Please run /login"})
+        return type("P", (), {"returncode": 1, "stdout": out, "stderr": ""})()
+
+    with pytest.raises(ModelError, match="claude"):
+        ClaudeCliModel("haiku", runner=fake_run, usage_log=tmp_path / "u.jsonl").generate([Message("user", "hi")])
+
+
+def test_claude_cli_missing_binary_is_clear_error(tmp_path):
+    from agent.model import ClaudeCliModel
+
+    def fake_run(cmd, **kw):
+        raise FileNotFoundError
+
+    with pytest.raises(ModelError, match="Claude Code"):
+        ClaudeCliModel("haiku", runner=fake_run, usage_log=tmp_path / "u.jsonl").generate([Message("user", "hi")])
