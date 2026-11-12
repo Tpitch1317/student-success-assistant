@@ -1,11 +1,14 @@
-.venv/
+# Secrets and personal data: never commit
 .env
-courses/*/materials/
-courses/*/index/
 courses/*/memory.db
-knowledge/
 usage.jsonl
+
+# Generated or local-only
+.venv/
+courses/*/index/
+knowledge/
 dist/
 .superpowers/
 __pycache__/
 .pytest_cache/
+.DS_Store

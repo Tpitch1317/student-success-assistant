@@ -1,3 +1,38 @@
-# Course Study Agent
+# Student Success Assistant (prototype)
 
-Local course-aware study assistant. See docs/superpowers/specs/ for the design.
+A course-aware study assistant, built as a prototype of a Brightspace add-on for MOS 2198A (Fall 2026).
+It answers questions only from a course's own materials, with slide citations; builds practice quizzes
+and study plans; remembers progress (opt-in, stored locally); and never completes graded work.
+
+The design is in `docs/superpowers/specs/` and the build plan in `docs/superpowers/plans/`.
+
+## Run it
+
+```bash
+python3 -m venv .venv
+./.venv/bin/pip install -r requirements.txt
+cp .env.example .env            # then pick a model provider (see below)
+./.venv/bin/python -c "from agent.ingest import ingest_course; print(ingest_course('mos2277a'))"
+./.venv/bin/python -m uvicorn agent.web:app --port 8000
+```
+
+Open http://localhost:8000.
+
+## Model providers (set `MODEL_PROVIDER` in `.env`)
+
+| Provider | What you need | Notes |
+|---|---|---|
+| `claude-cli` | Claude Code installed and logged in with your own Claude plan | Runs the official `claude -p` command, tools disabled. Personal use. |
+| `gemini` | A free Google AI Studio key in `GEMINI_API_KEY` | Free-tier prompts may be used by Google to improve its products. |
+| `ollama` | Ollama running locally with `OLLAMA_MODEL` pulled | Fully offline; weaker model. |
+
+## Tests
+
+```bash
+./.venv/bin/python -m pytest -q
+```
+
+## Course packs
+
+Each course lives in `courses/<id>/`: `materials/` (slides, PDFs), `course.yaml` (name, instructor, rules,
+referrals), `deadlines.yaml` (hand-checked dates). Add a course by creating that folder and running ingest.
