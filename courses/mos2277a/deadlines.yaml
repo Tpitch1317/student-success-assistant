@@ -1,0 +1,16 @@
+# Verified against the Fall 2026 syllabus and Weekly Class Schedule (Section 570).
+# The final exam date is set by the Registrar and is not in the course files: add it when known.
+- {date: 2026-09-14, title: "Class: Course intro, goals, emergency fund, budgeting (ch 1/3)", kind: class}
+- {date: 2026-09-21, title: "Class: Personal income tax (ch 4)", kind: class}
+- {date: 2026-09-28, title: "Class: Managing credit, buying a car (ch 6)", kind: class}
+- {date: 2026-10-05, title: "Success Assignment due 6:30 pm (8%)", kind: assignment, note: "No late penalty if submitted by Oct 12, 6:30 pm"}
+- {date: 2026-10-05, title: "Class: Banking and buying a house (ch 5)", kind: class}
+- {date: 2026-10-19, title: "Class: Mortgages, rental properties (ch 7)", kind: class}
+- {date: 2026-10-26, title: "Class: Insurance (ch 8, 9)", kind: class}
+- {date: 2026-11-02, title: "Midterm Exam 7:00-9:00 pm, in class (40%)", kind: exam, note: "Chapters 1, 3, 4, 5-9 and lectures through Oct 26"}
+- {date: 2026-11-09, title: "Budget Assignment due 6:30 pm (12%)", kind: assignment, note: "No late penalty if submitted by Nov 16, 6:30 pm"}
+- {date: 2026-11-09, title: "Class: Investing fundamentals (ch 10)", kind: class}
+- {date: 2026-11-16, title: "Class: Stocks, bonds, asset classes (ch 11/12)", kind: class}
+- {date: 2026-11-23, title: "Class: Mutual funds, ETFs, active vs passive (ch 13)", kind: class}
+- {date: 2026-11-30, title: "Class: REITs, hedge funds, RRSP vs TFSA (ch 14)", kind: class}
+- {date: 2026-12-07, title: "Class: Retirement planning, annuities (ch 15/16)", kind: class}
