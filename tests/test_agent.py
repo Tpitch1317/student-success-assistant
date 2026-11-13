@@ -170,3 +170,14 @@ def test_summarize_cites_only_that_deck(pack):
 def test_summarize_unknown_deck(pack):
     a, m = agent(pack)
     assert a.summarize("nope.pptx").kind == "error" and m.calls == []
+
+
+def test_partial_answer_drops_misleading_not_covered_opener(pack):
+    a, _ = agent(pack, [NOT_COVERED + "\n\nThe slides do say: keep 3-6 months [ch3.pptx, slide 2]."])
+    r = a.chat("How big should an emergency fund be?")
+    assert r.kind == "answer" and not r.text.startswith(NOT_COVERED) and r.citations == ["[ch3.pptx, slide 2]"]
+
+
+def test_plain_not_covered_still_not_covered(pack):
+    a, _ = agent(pack, [NOT_COVERED])
+    assert a.chat("emergency fund size?").kind == "not_covered"

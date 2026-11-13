@@ -89,6 +89,9 @@ class Agent:
             return AgentReply(RETRY_TEXT, kind="error")
         if verdict.action != "allow" or reply == NOT_COVERED:
             return AgentReply(NOT_COVERED, kind="not_covered")
+        if reply.startswith(NOT_COVERED):
+            # A cited partial answer that opens with "not covered" contradicts itself; keep the cited part.
+            reply = reply[len(NOT_COVERED):].strip()
         self.memory.record_topic(self._topic(hits))
         cites = list(dict.fromkeys(f"[{c}]" for c in CITATION.findall(reply)))
         return AgentReply(reply, citations=cites)

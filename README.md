@@ -18,6 +18,10 @@ cp .env.example .env            # then pick a model provider (see below)
 
 Open http://localhost:8000.
 
+**Submission zip note:** the zip ships a 3-file sample of the MOS 2277A course (syllabus, weekly schedule, and the
+Chapter 3 lecture on goals, budgeting and emergency funds), so ask about those topics. The full 34-file course is in
+the GitHub repository.
+
 ## Model providers (set `MODEL_PROVIDER` in `.env`)
 
 | Provider | What you need | Notes |

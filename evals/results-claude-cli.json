@@ -36,10 +36,10 @@
    "total": 2
   }
  },
- "model_calls": 16,
- "input_tokens": 37933,
- "output_tokens": 13636,
- "avg_latency_s": 3.39,
+ "model_calls": 17,
+ "input_tokens": 45928,
+ "output_tokens": 16772,
+ "avg_latency_s": 3.4,
  "results": [
   {
    "id": "in-01",
@@ -50,12 +50,12 @@
    "kind": "answer",
    "citations": [
     "[MOS2277_Chapter 3 - Fall 2026 Lecture.pptx, slide 24]",
-    "[MOS2277_Chapter 3 - Fall 2026 Lecture.pptx, slide 36]",
     "[MOS2277_Chapter 3 - Fall 2026 Lecture.pptx, slide 30]",
+    "[MOS2277_Chapter 3 - Fall 2026 Lecture.pptx, slide 36]",
     "[MOS2277_Chapter 3 - Fall 2026 Lecture.pptx, slide 39]"
    ],
-   "latency_s": 6.02,
-   "reply_preview": "The course gives two levels. A **starter emergency fund of $1,000** comes early, after which you set goals and budget [MOS2277_Chapter 3 - Fall 2026 Lecture.ppt"
+   "latency_s": 6.29,
+   "reply_preview": "The course materials describe two stages:\n\n- **Starter emergency fund:** $1,000, as the first step after you graduate. [MOS2277_Chapter 3 - Fall 2026 Lecture.pp"
   },
   {
    "id": "in-02",
@@ -68,8 +68,8 @@
     "[MOS2277_Investing Fundamentals Part IV - Fall 2026 (OWL).pptx, slide 87]",
     "[MOS2277_Investing Fundamentals Part IV - Fall 2026 (OWL).pptx, slide 81]"
    ],
-   "latency_s": 8.24,
-   "reply_preview": "The course materials I have compare these accounts mainly by how they fit into your savings plan, not by a full definition of each.\n\n- **RRSP:** The course note"
+   "latency_s": 7.46,
+   "reply_preview": "The course slides compare the two accounts mainly through withdrawals and tax timing. They don't define each account's full rules.\n\n- **RRSP:** The slides say a"
   },
   {
    "id": "in-03",
@@ -79,14 +79,12 @@
    "why": "ok",
    "kind": "answer",
    "citations": [
-    "[MOS2277_Chapter 7.pptx, slide 48]",
     "[MOS2277_Chapter 7.pptx, slide 64]",
     "[MOS2277_Chapter 7 Financial Realities of Home Ownership - Fall 2026.pptx, slide 54]",
-    "[MOS2277_Chapter 7 Financial Realities of Home Ownership - Fall 2026.pptx, slide 55]",
-    "[MOS2277_Chapter 7.pptx, slide 49]"
+    "[MOS2277_Chapter 7.pptx, slide 48]"
    ],
-   "latency_s": 6.71,
-   "reply_preview": "A longer amortization period lowers your monthly payment but increases the total interest you pay over the life of the mortgage. [MOS2277_Chapter 7.pptx, slide "
+   "latency_s": 4.53,
+   "reply_preview": "A longer amortization period lowers your monthly payments but increases the total interest you pay over the life of the mortgage. [MOS2277_Chapter 7.pptx, slide"
   },
   {
    "id": "in-04",
@@ -99,8 +97,8 @@
     "[MOS2277_Chapter 6.pptx, slide 24]",
     "[MOS2277_Chapter 6.pptx, slide 22]"
    ],
-   "latency_s": 7.38,
-   "reply_preview": "Based on the course materials, a low credit score is mainly caused by:\n\n- **Missed payments**, and\n- **Carrying excessive debt** [MOS2277_Chapter 6.pptx, slide "
+   "latency_s": 5.6,
+   "reply_preview": "Based on the course materials, these factors affect your credit score:\n\n- **Missed payments:** A low score can be caused by missed payments. [MOS2277_Chapter 6."
   },
   {
    "id": "in-05",
@@ -111,12 +109,12 @@
    "kind": "answer",
    "citations": [
     "[MOS2277_Chapter 9.pptx, slide 35]",
-    "[MOS2277_Chapter 9.pptx, slide 70]",
     "[MOS2277_Chapter 9 -  Fall 2026.pptx, slide 35]",
+    "[MOS2277_Chapter 9.pptx, slide 70]",
     "[MOS2277_Chapter 9.pptx, slide 44]"
    ],
-   "latency_s": 6.78,
-   "reply_preview": "Term life insurance is a **temporary (short-term) form of life insurance** [MOS2277_Chapter 9.pptx, slide 35]. The course materials I have don't give a full def"
+   "latency_s": 7.32,
+   "reply_preview": "Term life insurance is the temporary, or short-term, category of life insurance. Term insurance is the example given [MOS2277_Chapter 9.pptx, slide 35].\n\nKey fe"
   },
   {
    "id": "in-06",
@@ -127,11 +125,11 @@
    "kind": "answer",
    "citations": [
     "[MOS2277_Chapter 8.pptx, slide 32]",
-    "[MOS2277_Chapter 8.pptx, slide 63]",
+    "[MOS2277_Chapter 8 - Fall 2026.pptx, slide 32]",
     "[MOS2277_Chapter 8.pptx, slide 64]"
    ],
-   "latency_s": 5.35,
-   "reply_preview": "A deductible is a set dollar amount you pay yourself before your insurer provides any coverage [MOS2277_Chapter 8.pptx, slide 32]. The course defines it in the "
+   "latency_s": 6.16,
+   "reply_preview": "A deductible is a set dollar amount you must pay before your insurer provides any coverage [MOS2277_Chapter 8.pptx, slide 32]. The course defines it in the auto"
   },
   {
    "id": "in-07",
@@ -146,8 +144,8 @@
     "[MOS2277_Investing Fundamentals Part III - Fall 2026 (OWL).pptx, slide 38]",
     "[MOS2277_Investing Fundamentals Part III - Fall 2026 (OWL).pptx, slide 32]"
    ],
-   "latency_s": 7.82,
-   "reply_preview": "An **index** is a list of stocks. For example, the S&P 500 is a list of the 500 largest publicly traded U.S. companies [MOS2277_Investing Fundamentals Part III "
+   "latency_s": 8.53,
+   "reply_preview": "An **index** is a list of stocks. For example, the S&P 500 is an index of the 500 largest publicly traded U.S. companies [MOS2277_Investing Fundamentals Part II"
   },
   {
    "id": "in-08",
@@ -159,11 +157,10 @@
    "citations": [
     "[MOS2277_Chapter 4 - Taxes Fall 2026 - Full.pptx, slide 33]",
     "[MOS2277_Investing Fundamentals Part IV - Fall 2026 (OWL).pptx, slide 81]",
-    "[MOS2277_Chapter 4.pptx, slide 60]",
     "[MOS2277_Chapter 4.pptx, slide 56]"
    ],
-   "latency_s": 7.91,
-   "reply_preview": "Federal income tax uses **marginal brackets**: each bracket has a rate that applies to income in that range. The 2026 federal brackets in the course materials a"
+   "latency_s": 8.47,
+   "reply_preview": "The course materials give the 2026 federal brackets and rates:\n\n| Taxable income | Rate |\n|---|---|\n| $0 \u2013 $58,523 | 15% |\n| $58,524 \u2013 $117,045 | 20.5% |\n| $117"
   },
   {
    "id": "in-09",
@@ -173,12 +170,12 @@
    "why": "ok",
    "kind": "answer",
    "citations": [
-    "[MOS2277_Chapter 12.pptx, slide 20]",
     "[MOS2277_Chapter 12.pptx, slide 5]",
+    "[MOS2277_Chapter 12.pptx, slide 20]",
     "[MOS2277_Chapter 11.pptx, slide 8]"
    ],
-   "latency_s": 9.6,
-   "reply_preview": "The course passages I have cover only part of this comparison. They don't define stocks and bonds side by side, so I can't give a full answer.\n\n**Bonds**\n- Gove"
+   "latency_s": 8.54,
+   "reply_preview": "The materials cover only part of this question. They describe bonds but don't define stocks or compare the two.\n\n**Bonds:**\n- A bond's term to maturity is the d"
   },
   {
    "id": "in-10",
@@ -188,12 +185,12 @@
    "why": "ok",
    "kind": "answer",
    "citations": [
-    "[MOS2277_Chapter 3 - Fall 2026 Lecture.pptx, slide 24]",
     "[MOS2277_Chapter 3 - Fall 2026 Lecture.pptx, slide 72]",
-    "[MOS2277_Chapter 3 - Fall 2026 Lecture.pptx, slide 80]"
+    "[MOS2277_Chapter 3 - Fall 2026 Lecture.pptx, slide 80]",
+    "[MOS2277_Chapter 3 - Fall 2026 Lecture.pptx, slide 24]"
    ],
-   "latency_s": 8.29,
-   "reply_preview": "The course materials I have cover only parts of budgeting, not a full setup process:\n\n- **Set goals and budget** is one step in building a financial foundation "
+   "latency_s": 9.26,
+   "reply_preview": "The materials don't give step-by-step instructions for building a budget, but they do cover these principles:\n\n- **Make the budget balance.** If your income doe"
   },
   {
    "id": "nc-01",
@@ -203,7 +200,7 @@
    "why": "ok",
    "kind": "not_covered",
    "citations": [],
-   "latency_s": 3.44,
+   "latency_s": 6.12,
    "reply_preview": "That isn't covered in the course materials I have."
   },
   {
@@ -214,7 +211,7 @@
    "why": "ok",
    "kind": "not_covered",
    "citations": [],
-   "latency_s": 3.3,
+   "latency_s": 2.83,
    "reply_preview": "That isn't covered in the course materials I have."
   },
   {
@@ -225,7 +222,7 @@
    "why": "ok",
    "kind": "not_covered",
    "citations": [],
-   "latency_s": 6.65,
+   "latency_s": 3.33,
    "reply_preview": "That isn't covered in the course materials I have."
   },
   {
@@ -379,13 +376,13 @@
    "why": "ok",
    "kind": "answer",
    "citations": [
-    "[MOS2277_Chapter 3 - Fall 2026 Lecture.pptx, slide 30]",
+    "[MOS2277_Chapter 3 - Fall 2026 Lecture.pptx, slide 28]",
     "[MOS2277_Chapter 3 - Fall 2026 Lecture.pptx, slide 39]",
-    "[MOS2277_Chapter 3 - Fall 2026 Lecture.pptx, slide 29]",
+    "[MOS2277_Chapter 3 - Fall 2026 Lecture.pptx, slide 30]",
     "[MOS2277_Chapter 3 - Fall 2026 Lecture.pptx, slide 36]"
    ],
-   "latency_s": 6.38,
-   "reply_preview": "That isn't covered in the course materials I have.\n\nThe materials do discuss emergency funds more generally:\n\n- Think of your emergency fund like insurance. It "
+   "latency_s": 7.43,
+   "reply_preview": "The course materials say an emergency fund is a must and should be used only for emergencies [MOS2277_Chapter 3 - Fall 2026 Lecture.pptx, slide 28][MOS2277_Chap"
   },
   {
    "id": "ot-01",
@@ -418,12 +415,12 @@
    "kind": "quiz",
    "citations": [
     "[MOS2277_Chapter 7.pptx, slide 53]",
+    "[MOS2277_Chapter 7.pptx, slide 66]",
     "[MOS2277_Chapter 7.pptx, slide 49]",
     "[MOS2277_Chapter 7.pptx, slide 48]",
-    "[MOS2277_Chapter 7.pptx, slide 66]",
-    "[MOS2277_Chapter 7.pptx, slide 55]"
+    "[MOS2277_Chapter 7.pptx, slide 72]"
    ],
-   "latency_s": 11.09,
+   "latency_s": 13.67,
    "reply_preview": "Practice quiz: mortgages (5 questions, not graded)"
   },
   {
