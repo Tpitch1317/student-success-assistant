@@ -1,0 +1,126 @@
+/* Student Success Assistant: generated from tokens.json */
+@font-face { font-family: "Plus Jakarta Sans"; src: url("fonts/PlusJakartaSans-Variable.woff2") format("woff2"); font-weight: 200 800; font-style: normal; font-display: swap; }
+:root, [data-theme="light"] {
+  --page: #f6f5fb;
+  --surface: #ffffff;
+  --surface-sunken: #efedf6;
+  --ink: #17151f;
+  --ink-muted: #57536b;
+  --ink-faint: #6b6782;
+  --line: #e3e0ee;
+  --line-strong: #8a84a3;
+  --brand: #6d28d9;
+  --brand-hover: #5b21b6;
+  --on-brand: #ffffff;
+  --brand-text: #5b21b6;
+  --brand-soft: #ede9fe;
+  --brand-line: #c4b5fd;
+  --brand-ink: #3b0764;
+  --citrus: #f59e0b;
+  --citrus-soft: #fef3c7;
+  --citrus-line: #fcd34d;
+  --citrus-ink: #78350f;
+  --success: #059669;
+  --success-soft: #ecfdf5;
+  --success-line: #6ee7b7;
+  --success-ink: #064e3b;
+  --danger: #dc2626;
+  --danger-soft: #fef2f2;
+  --danger-line: #fca5a5;
+  --danger-ink: #7f1d1d;
+  --focus: #8b5cf6;
+  --host-bar: #1f2430;
+  --host-bar-ink: #f5f6fa;
+  --host-banner: #e6e7ee;
+  --host-banner-ink: #16181f;
+  --shadow-panel: 0 12px 32px rgba(40, 20, 90, 0.14);
+  --shadow-focus: 0 0 0 3px rgba(139, 92, 246, 0.45);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --page: #0e0d16;
+    --surface: #17161f;
+    --surface-sunken: #201e2b;
+    --ink: #f3f1fa;
+    --ink-muted: #aca8c2;
+    --ink-faint: #8f8aa8;
+    --line: #2c2a3a;
+    --line-strong: #6e6989;
+    --brand: #7c3aed;
+    --brand-hover: #6d28d9;
+    --on-brand: #ffffff;
+    --brand-text: #c4b5fd;
+    --brand-soft: #2a1458;
+    --brand-line: #5b3ab8;
+    --brand-ink: #ede9fe;
+    --citrus: #fbbf24;
+    --citrus-soft: #3d2a06;
+    --citrus-line: #8a5f0e;
+    --citrus-ink: #fde68a;
+    --success: #34d399;
+    --success-soft: #0b2e24;
+    --success-line: #1f7a5c;
+    --success-ink: #a7f3d0;
+    --danger: #f87171;
+    --danger-soft: #3a1214;
+    --danger-line: #8b2a2a;
+    --danger-ink: #fecaca;
+    --focus: #a78bfa;
+    --host-bar: #0a0c12;
+    --host-bar-ink: #eceef5;
+    --host-banner: #1b1e2a;
+    --host-banner-ink: #eceef5;
+    --shadow-panel: 0 12px 32px rgba(0, 0, 0, 0.55);
+    --shadow-focus: 0 0 0 3px rgba(167, 139, 250, 0.5);
+  }
+}
+[data-theme="dark"] {
+  --page: #0e0d16;
+  --surface: #17161f;
+  --surface-sunken: #201e2b;
+  --ink: #f3f1fa;
+  --ink-muted: #aca8c2;
+  --ink-faint: #8f8aa8;
+  --line: #2c2a3a;
+  --line-strong: #6e6989;
+  --brand: #7c3aed;
+  --brand-hover: #6d28d9;
+  --on-brand: #ffffff;
+  --brand-text: #c4b5fd;
+  --brand-soft: #2a1458;
+  --brand-line: #5b3ab8;
+  --brand-ink: #ede9fe;
+  --citrus: #fbbf24;
+  --citrus-soft: #3d2a06;
+  --citrus-line: #8a5f0e;
+  --citrus-ink: #fde68a;
+  --success: #34d399;
+  --success-soft: #0b2e24;
+  --success-line: #1f7a5c;
+  --success-ink: #a7f3d0;
+  --danger: #f87171;
+  --danger-soft: #3a1214;
+  --danger-line: #8b2a2a;
+  --danger-ink: #fecaca;
+  --focus: #a78bfa;
+  --host-bar: #0a0c12;
+  --host-bar-ink: #eceef5;
+  --host-banner: #1b1e2a;
+  --host-banner-ink: #eceef5;
+  --shadow-panel: 0 12px 32px rgba(0, 0, 0, 0.55);
+  --shadow-focus: 0 0 0 3px rgba(167, 139, 250, 0.5);
+}
+:root {
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-12: 48px;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-pill: 999px;
+  --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+}

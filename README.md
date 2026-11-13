@@ -36,3 +36,15 @@ Open http://localhost:8000.
 
 Each course lives in `courses/<id>/`: `materials/` (slides, PDFs), `course.yaml` (name, instructor, rules,
 referrals), `deadlines.yaml` (hand-checked dates). Add a course by creating that folder and running ingest.
+
+## Design system
+
+The look comes from the Student Success Assistant design system (palette A violet and citrus, Plus Jakarta Sans,
+bubbly shapes). `design/tokens.json` is the source; regenerate `web/tokens.css` after changing it:
+
+```bash
+python3 scripts/tokens_to_css.py design/tokens.json web/tokens.css fonts/PlusJakartaSans-Variable.woff2
+```
+
+`web/ssa.css` holds the component styles (`ssa-` classes); `web/style.css` only lays out the portal.
+Plus Jakarta Sans is bundled in `web/fonts/` under the SIL Open Font License (`web/fonts/OFL.txt`).
