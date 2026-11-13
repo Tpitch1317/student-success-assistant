@@ -1,0 +1,68 @@
+{
+ "source": "Claude API first-party prices from the Claude API reference table (cached 2026-11-03). Re-check https://www.anthropic.com/pricing before quoting.",
+ "scenarios": {
+  "pilot": {
+   "description": "One-faculty pilot",
+   "students": 1000,
+   "cost_per_call": {
+    "haiku": 0.001,
+    "sonnet": 0.021,
+    "opus": 0.042
+   },
+   "model_cost_per_student_year": {
+    "haiku": 0.1636,
+    "sonnet": 3.2728,
+    "opus": 6.5456
+   },
+   "total_cost_per_student_year": {
+    "haiku": 7.3636,
+    "sonnet": 10.4728,
+    "opus": 13.7456
+   },
+   "total_cost_per_year": {
+    "haiku": 7363.6409,
+    "sonnet": 10472.819,
+    "opus": 13745.6379
+   },
+   "margin_per_student_year": {
+    "haiku": 12.6364,
+    "sonnet": 9.5272,
+    "opus": 6.2544
+   }
+  },
+  "campus": {
+   "description": "Whole-university rollout",
+   "students": 40000,
+   "cost_per_call": {
+    "haiku": 0.001,
+    "sonnet": 0.021,
+    "opus": 0.042
+   },
+   "model_cost_per_student_year": {
+    "haiku": 0.1636,
+    "sonnet": 3.2728,
+    "opus": 6.5456
+   },
+   "total_cost_per_student_year": {
+    "haiku": 2.3386,
+    "sonnet": 5.4478,
+    "opus": 8.7206
+   },
+   "total_cost_per_year": {
+    "haiku": 93545.6379,
+    "sonnet": 217912.7583,
+    "opus": 348825.5165
+   },
+   "margin_per_student_year": {
+    "haiku": 17.6614,
+    "sonnet": 14.5522,
+    "opus": 11.2794
+   }
+  }
+ },
+ "measured": {
+  "model_calls": 46,
+  "avg_input_tokens": 5017,
+  "avg_output_tokens": 1095
+ }
+}

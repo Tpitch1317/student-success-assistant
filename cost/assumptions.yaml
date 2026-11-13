@@ -1,0 +1,27 @@
+# Cost model assumptions. Token counts per model call are MEASURED from usage.jsonl (the evaluation runs).
+# Everything else below is an ASSUMPTION: change it here, re-run `python -m cost.cost_model`, and cite it as an assumption.
+source: "Claude API first-party prices from the Claude API reference table (cached 2026-11-03). Re-check https://www.anthropic.com/pricing before quoting."
+prices_per_mtok:            # US dollars per million tokens
+  haiku:  {input: 0.10, output: 0.50}   # Claude Haiku 5.5 (prompts up to 100K tokens; ours are about 2-3K)
+  sonnet: {input: 2.00, output: 10.00}  # Claude Sonnet 5.5
+  opus:   {input: 4.00, output: 20.00}  # Claude Opus 5.5
+license_price_per_student_year: 20       # proposed licence price to the university
+scenarios:
+  pilot:
+    description: "One-faculty pilot"
+    students: 1000                     # students the university licenses
+    active_share: 0.4                  # opt-in: share of licensed students who actually use it
+    model_calls_per_student_per_week: 15   # per active student: about 10 questions, 2 quizzes, 2 summaries, 1 retry
+    weeks_per_year: 26                 # two 13-week terms
+    fixed_costs_per_year:
+      hosting: 1200                    # small Canadian-region server and database (estimate)
+      support_and_setup: 6000          # about 0.1 FTE to load course packs and handle support (estimate)
+  campus:
+    description: "Whole-university rollout"
+    students: 40000
+    active_share: 0.4
+    model_calls_per_student_per_week: 15
+    weeks_per_year: 26
+    fixed_costs_per_year:
+      hosting: 12000
+      support_and_setup: 75000         # about 1 FTE (estimate)
