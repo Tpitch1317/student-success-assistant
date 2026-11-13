@@ -23,8 +23,28 @@ function render(text) {
   }
   return (inList ? html + "</ul>" : html).replace(/\s*\[([^\[\]]+?, (?:slide|page) \d+)\]/g, "");
 }
-const chips = (cites) => (cites && cites.length)
-  ? `<div class="ssa-cites">${cites.map((c) => `<span class="ssa-cite" title="${esc(c)}">${esc(prettyCite(c))}</span>`).join("")}</div>` : "";
+// One chip per deck: "Deck · slides 5, 9, 10, 18 +16 more" (full list on hover), so long summaries stay tidy.
+const SHOW_SLIDES = 4;
+function chips(cites) {
+  if (!cites || !cites.length) return "";
+  const decks = new Map();
+  for (const c of cites) {
+    const m = prettyCite(c).match(/^(.*), (slide|page) (\d+)$/);
+    if (!m) { decks.set(c, { name: prettyCite(c), unit: "", nums: [] }); continue; }
+    const d = decks.get(m[1]) || { name: m[1], unit: m[2], nums: [] };
+    if (!d.nums.includes(Number(m[3]))) d.nums.push(Number(m[3]));
+    decks.set(m[1], d);
+  }
+  const html = [...decks.values()].map((d) => {
+    d.nums.sort((a, b) => a - b);
+    if (!d.nums.length) return `<span class="ssa-cite">${esc(d.name)}</span>`;
+    const shown = d.nums.slice(0, SHOW_SLIDES).join(", ");
+    const more = d.nums.length > SHOW_SLIDES ? ` +${d.nums.length - SHOW_SLIDES} more` : "";
+    const label = `${d.name} · ${d.unit}${d.nums.length > 1 ? "s" : ""} ${shown}${more}`;
+    return `<span class="ssa-cite" title="${esc(`${d.name}, ${d.unit}s ${d.nums.join(", ")}`)}">${esc(label)}</span>`;
+  }).join("");
+  return `<div class="ssa-cites">${html}</div>`;
+}
 
 async function api(path, body) {
   const opts = body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {};
