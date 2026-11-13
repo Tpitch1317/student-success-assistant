@@ -30,3 +30,16 @@ def test_empty_chunk_list_returns_empty():
 
 def test_k_limits_results():
     assert len(Retriever(chunks(), min_score=0.1).search("covers", k=1)) <= 1
+
+
+def test_plural_query_matches_singular_text():
+    from agent.retrieve import tokenize
+
+    assert tokenize("stocks bonds mortgages") == tokenize("stock bond mortgage")
+    assert tokenize("business class") == ["business", "class"]  # words ending in ss are left alone
+
+
+def test_plural_query_retrieves_singular_slide():
+    cs = chunks() + [Chunk("c", "ch11.pptx", "slide 3", "A common stock gives the owner a share of the company")]
+    hits = Retriever(cs, min_score=0.1).search("what are stocks")
+    assert hits and hits[0].chunk.source == "ch11.pptx"

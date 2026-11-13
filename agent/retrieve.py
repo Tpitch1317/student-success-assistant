@@ -15,8 +15,17 @@ STOPWORDS = set(
 )
 
 
+def _stem(word: str) -> str:
+    """Light plural folding so "stocks" matches "stock"; leaves short words and "-ss" words alone."""
+    if len(word) > 3 and word.endswith("ies"):
+        return word[:-3] + "y"
+    if len(word) > 3 and word.endswith("s") and not word.endswith(("ss", "us", "is")):
+        return word[:-1]
+    return word
+
+
 def tokenize(text: str) -> list[str]:
-    return [t for t in re.findall(r"[a-z0-9]+", text.lower()) if t not in STOPWORDS]
+    return [_stem(t) for t in re.findall(r"[a-z0-9]+", text.lower()) if t not in STOPWORDS]
 
 
 @dataclass
