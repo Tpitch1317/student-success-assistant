@@ -21,6 +21,7 @@
           <span class="sr-only">Course</span>
           <select id="course" class="ssa-select ssa-select--dark"></select>
         </label>
+        <button id="addCourseBtn" class="ssa-btn ssa-btn--secondary ssa-btn--sm add-course-btn" aria-haspopup="dialog">+ Add a course</button>
         <button id="openPanel" class="ssa-launch" aria-controls="panel" aria-expanded="true">
           <span class="ssa-panel__mark" aria-hidden="true">SSA</span><span class="launch-label">Student Success Assistant</span>
         </button>
@@ -62,6 +63,31 @@
       </div>
     </aside>
   </div>
+
+  <dialog id="addCourse" class="add-dialog" aria-labelledby="addTitle">
+    <form id="addForm" class="ssa-card add-form">
+      <h2 id="addTitle" class="ssa-card__title">Add a course</h2>
+      <p class="muted small">Upload your own slides, notes or course outline. The assistant will answer from them, with sources, just like the other courses.</p>
+      <div class="field-row">
+        <label class="field"><span>Course code</span><input id="newCode" class="ssa-input" maxlength="40" placeholder="ECON 2223B" required></label>
+        <label class="field field--wide"><span>Course name</span><input id="newName" class="ssa-input" maxlength="120" placeholder="Intermediate Macroeconomics" required></label>
+      </div>
+      <label class="field"><span>Instructor <span class="muted">(optional)</span></span><input id="newInstructor" class="ssa-input" maxlength="200" placeholder="Name and email, as on the course outline"></label>
+      <label class="dropzone" id="drop">
+        <input id="newFiles" type="file" multiple accept=".pptx,.pdf,.docx,.html,.htm,.txt,.md">
+        <b>Choose files or drop them here</b>
+        <span class="small muted">PowerPoint, PDF, Word, web page, text or Markdown · up to 25 MB each · 20 at a time</span>
+        <span id="fileList" class="small"></span>
+      </label>
+      <label class="consent small"><input type="checkbox" id="newConsent" required> These are materials I have access to, and I'll use them for my own study only. They stay on this computer and are never shared with other students.</label>
+      <p id="addStatus" class="small" role="status"></p>
+      <div class="row-between">
+        <button type="button" id="addCancel" class="ssa-btn ssa-btn--secondary">Cancel</button>
+        <button type="submit" id="addSubmit" class="ssa-btn ssa-btn--primary">Add course</button>
+      </div>
+    </form>
+  </dialog>
+
   <script src="/static/app.js"></script>
 </body>
 </html>
