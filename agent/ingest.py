@@ -61,20 +61,41 @@ def _pdf(path: Path) -> list[tuple[str, str]]:
     return [(f"page {i}", p.extract_text() or "") for i, p in enumerate(PdfReader(path).pages, 1)]
 
 
+PART_CHARS = 1500  # Word, web and text files have no slides or pages, so split them into passages this size
+
+
+def _parts(text: str) -> list[tuple[str, str]]:
+    """Pack paragraphs into ~PART_CHARS passages labelled "page 1", "page 2"... so citations stay precise."""
+    paras = [p.strip() for p in text.split("\n") if p.strip()]
+    pieces: list[str] = []
+    for p in paras:  # hard-split any single paragraph that is longer than a passage
+        pieces += [p[i:i + PART_CHARS] for i in range(0, len(p), PART_CHARS)]
+    parts, cur = [], ""
+    for piece in pieces:
+        if cur and len(cur) + len(piece) + 1 > PART_CHARS:
+            parts.append(cur)
+            cur = piece
+        else:
+            cur = f"{cur}\n{piece}" if cur else piece
+    if cur:
+        parts.append(cur)
+    return [(f"page {i}", t) for i, t in enumerate(parts, 1)] or [("page 1", "")]
+
+
 def _docx(path: Path) -> list[tuple[str, str]]:
     from docx import Document
 
-    return [("page 1", "\n".join(p.text for p in Document(path).paragraphs))]
+    return _parts("\n".join(p.text for p in Document(path).paragraphs))
 
 
 def _html(path: Path) -> list[tuple[str, str]]:
     from bs4 import BeautifulSoup
 
-    return [("page 1", BeautifulSoup(path.read_text(errors="ignore"), "html.parser").get_text(" ", strip=True))]
+    return _parts(BeautifulSoup(path.read_text(errors="ignore"), "html.parser").get_text("\n", strip=True))
 
 
 def _txt(path: Path) -> list[tuple[str, str]]:
-    return [("page 1", path.read_text(errors="ignore"))]
+    return _parts(path.read_text(errors="ignore"))
 
 
 READERS = {".pptx": _pptx, ".pdf": _pdf, ".docx": _docx, ".html": _html, ".htm": _html, ".txt": _txt, ".md": _txt}

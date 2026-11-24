@@ -17,6 +17,7 @@ from agent.retrieve import WEAK_SCORE, Hit, Retriever
 
 RETRY_TEXT = "I couldn't reach the AI model just now. Please try again in a moment."
 NO_INDEX_TEXT = "There are no course materials loaded for this course yet. Add files to its materials folder and run ingest."
+NO_UPLOADS_TEXT = "You haven't added any files to this course yet. Use Add files on the Content tab to upload your slides, notes or course outline."
 CITE_REMINDER = "Your last answer was missing valid citations. Rewrite it, citing every fact with a passage tag exactly as shown, or reply exactly: " + NOT_COVERED
 HISTORY_LIMIT = 6
 
@@ -58,7 +59,7 @@ class Agent:
 
     def _guard(self, text: str) -> AgentReply | None:
         if not self.chunks:
-            return AgentReply(NO_INDEX_TEXT, kind="error")
+            return AgentReply(NO_UPLOADS_TEXT if self.course.uploaded else NO_INDEX_TEXT, kind="error")
         v = pre_check(text, self.course)
         if v.action != "allow":
             return AgentReply(v.reply or "", refused=True, kind="referral" if v.action == "refer" else "refused")

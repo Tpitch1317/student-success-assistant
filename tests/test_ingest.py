@@ -44,6 +44,18 @@ def test_html_txt_docx_supported(tmp_path):
     assert "Compound interest" in texts and "Term life" in texts and "Index funds" in texts
 
 
+def test_long_text_file_split_into_cited_parts(tmp_path):
+    mat = make_course(tmp_path)
+    paras = [f"Paragraph {i} about budgeting, saving and spending wisely. " * 8 for i in range(12)]
+    (mat / "notes.txt").write_text("\n\n".join(paras))
+    report = ingest_course("demo", root=tmp_path)
+    chunks = load_chunks("demo", root=tmp_path)
+    assert report.chunks == len(chunks) > 1
+    assert [c.locator for c in chunks] == [f"page {i}" for i in range(1, len(chunks) + 1)]
+    assert all(len(c.text) <= 1600 for c in chunks)
+    assert "Paragraph 0" in chunks[0].text and "Paragraph 11" in chunks[-1].text
+
+
 def test_empty_slide_skipped_and_reported(tmp_path):
     mat = make_course(tmp_path)
     make_pptx(mat / "sparse.pptx", ["", ""])

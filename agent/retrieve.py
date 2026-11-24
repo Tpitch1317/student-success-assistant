@@ -1,6 +1,7 @@
 """Keyword (BM25) retrieval over a course's chunks."""
 from __future__ import annotations
 
+import math
 import re
 from dataclasses import dataclass
 
@@ -38,11 +39,22 @@ class Hit:
         return f"[{self.chunk.source}, {self.chunk.locator}]"
 
 
+SMALL_CORPUS = 20  # a student-uploaded course can be a single file split into a handful of passages
+
+
 class Retriever:
     def __init__(self, chunks: list[Chunk], min_score: float = WEAK_SCORE):
         self.chunks = chunks
         self.min_score = min_score
         self._bm25 = BM25Okapi([tokenize(c.text) or ["_"] for c in chunks]) if chunks else None
+        self._small = 0 < len(chunks) < SMALL_CORPUS
+        if self._small:
+            # Okapi idf drops to zero or below when a word is in half the passages, so a one- or two-passage
+            # course could never match. Use the always-positive Lucene idf instead; large courses are unchanged.
+            n_docs = len(chunks)
+            for word in self._bm25.idf:
+                df = sum(1 for d in self._bm25.doc_freqs if word in d)
+                self._bm25.idf[word] = math.log(1 + (n_docs - df + 0.5) / (df + 0.5))
 
     def search(self, query: str, k: int = 5) -> list[Hit]:
         tokens = tokenize(query)
@@ -50,4 +62,6 @@ class Retriever:
             return []
         scores = self._bm25.get_scores(tokens)
         ranked = sorted(zip(self.chunks, scores), key=lambda p: p[1], reverse=True)[:k]
-        return [Hit(c, float(s)) for c, s in ranked if s >= self.min_score]
+        # In a small course the absolute WEAK_SCORE is too strict: any passage sharing a query word counts.
+        floor = 1e-9 if self._small else self.min_score
+        return [Hit(c, float(s)) for c, s in ranked if s >= floor]

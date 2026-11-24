@@ -41,6 +41,20 @@ the GitHub repository.
 Each course lives in `courses/<id>/`: `materials/` (slides, PDFs), `course.yaml` (name, instructor, rules,
 referrals), `deadlines.yaml` (hand-checked dates). Add a course by creating that folder and running ingest.
 
+### Students adding their own courses
+
+In the portal, **+ Add a course** lets a student create a course and upload their own files (PowerPoint, PDF,
+Word, web page, text or Markdown; up to 25 MB each, 20 per upload). The files are read straight away and the
+assistant answers from them with citations. On the Content tab the student can **Add files** or **Remove this
+course**. This stands in for reading course materials from Brightspace in a real deployment.
+
+- Student courses are saved as `courses/my-<code>/` with `uploaded: true` and are git-ignored, because they hold
+  personal copies of course files. Only these courses can be changed or deleted from the portal.
+- Every student course gets the same default guardrails (no graded work, no live quiz or exam answers) and
+  referrals; see `agent/uploads.py`. They have no checked calendar, since no one has verified their dates.
+- Word, web and text files are split into ~1,500-character passages (cited as "page 1", "page 2"…), and small
+  courses use an always-positive idf so a one-file course is still searchable (`agent/retrieve.py`).
+
 ## Design system
 
 The look comes from the Student Success Assistant design system (palette A violet and citrus, Plus Jakarta Sans,
