@@ -117,3 +117,13 @@ def test_claude_cli_missing_binary_is_clear_error(tmp_path):
 
     with pytest.raises(ModelError, match="Claude Code"):
         ClaudeCliModel("haiku", runner=fake_run, usage_log=tmp_path / "u.jsonl").generate([Message("user", "hi")])
+
+
+def test_study_model_uses_stronger_claude_model(monkeypatch):
+    from agent.model import ClaudeCliModel, get_study_model
+
+    monkeypatch.setattr("agent.model._load_env", lambda: None)
+    monkeypatch.setenv("MODEL_PROVIDER", "claude-cli")
+    monkeypatch.delenv("CLAUDE_CLI_STUDY_MODEL", raising=False)
+    m = get_study_model()
+    assert isinstance(m, ClaudeCliModel) and m.model == "sonnet" and m.timeout >= 300

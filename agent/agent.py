@@ -14,6 +14,7 @@ from agent.ingest import COURSES_ROOT, load_chunks
 from agent.memory import Memory
 from agent.model import Message, Model, ModelError
 from agent.retrieve import WEAK_SCORE, Hit, Retriever
+from agent.studysheet import build_sheet, deck_chunks
 
 RETRY_TEXT = "I couldn't reach the AI model just now. Please try again in a moment."
 NO_INDEX_TEXT = "There are no course materials loaded for this course yet. Add files to its materials folder and run ingest."
@@ -166,6 +167,13 @@ class Agent:
             return AgentReply("I couldn't produce a reliable summary of that deck. Try asking about a specific topic in it.", kind="not_covered")
         self.memory.record_topic(re.sub(r"^MOS\d+_", "", Path(source).stem))
         return AgentReply(reply, citations=list(dict.fromkeys(f"[{c}]" for c in CITATION.findall(reply))))
+
+    def study_sheet(self, source: str, model: Model | None = None, refresh: bool = False) -> dict:
+        """A fact-checked study sheet for one deck (see agent/studysheet.py), cached per deck."""
+        sheet = build_sheet(model or self.model, self._system(), self.chunks, source,
+                            cache_dir=self.root / self.course_id / "studysheets", refresh=refresh)
+        self.memory.record_topic(re.sub(r"^MOS\d+_", "", Path(source).stem))
+        return sheet
 
     def record_quiz_result(self, topic: str, correct: int, total: int) -> None:
         self.memory.record_quiz(topic, correct, total)

@@ -180,12 +180,53 @@ async function quiz(topic) {
   });
 }
 
-async function summarize(source, title) {
-  openPanel();
-  say("student", render(`Summarize: ${title}`));
-  await run("Reading the deck", async (pending) => {
-    reply(pending, await api("/api/summarize", { course_id: state.course, source }));
-  });
+// ---------- study sheet (a page in the main area, not a chat bubble) ----------
+const slideNo = (cite) => (String(cite).match(/(?:slide|page) (\d+)\]?$/) || [])[1] || "";
+const citeChip = (cite) => cite ? `<span class="sheet-cite" title="${esc(prettyCite(cite))}">${/page/.test(cite) ? "p." : "slide"} ${esc(slideNo(cite))}</span>` : "";
+
+async function sheetView(source, refresh = false) {
+  state.materials = state.materials || await api(`/api/materials?${q(state.course)}`);
+  const m = state.materials.find((x) => x.source === source);
+  const title = m ? m.title : source;
+  const back = '<p class="small"><a href="#content">← Back to course content</a></p>';
+  view.innerHTML = `${back}<section class="ssa-card sheet-loading"><h2 class="ssa-card__title">${esc(title)}</h2>
+    <span class="ssa-thinking">Reading all ${m ? m.slides : ""} slides and fact-checking your study sheet <i></i><i></i><i></i></span>
+    <p class="muted small">The first time takes about a minute; after that it opens instantly.</p></section>`;
+  let s;
+  try {
+    s = await api(`/api/studysheet?${q(state.course)}&source=${encodeURIComponent(source)}${refresh ? "&refresh=true" : ""}`);
+  } catch (e) {
+    view.innerHTML = `${back}<section class="ssa-card"><h2 class="ssa-card__title">${esc(title)}</h2><p class="status-err">${esc(e.message)}</p>
+      <button class="ssa-btn ssa-btn--primary ssa-btn--sm" id="sheetRetry">Try again</button></section>`;
+    $("#sheetRetry").addEventListener("click", () => sheetView(source, true));
+    return;
+  }
+  if (sheetSource() !== source) return;  // the student navigated away while it was building
+  const qy = s.quality || {};
+  const gaps = (qy.gaps || []).map(([a, b]) => (a === b ? `slide ${a}` : `slides ${a}–${b}`)).join(", ");
+  const sections = s.sections.map((sec, i) => `<section class="ssa-card sheet-section">
+      <div class="sheet-section__head"><span class="sheet-num">${i + 1}</span><h3>${esc(sec.title)}</h3>${sec.slides ? `<span class="ssa-badge ssa-badge--neutral">slides ${esc(sec.slides)}</span>` : ""}</div>
+      <ul class="sheet-points">${sec.points.map((p) => `<li>${esc(p.text)} ${citeChip(p.cite)}</li>`).join("")}</ul></section>`).join("");
+  const terms = s.terms.length ? `<section class="ssa-card"><h3 class="ssa-card__title">Key terms</h3><dl class="sheet-terms">${s.terms.map((t) =>
+      `<div><dt>${esc(t.term)} ${citeChip(t.cite)}</dt><dd>${esc(t.definition)}</dd></div>`).join("")}</dl></section>` : "";
+  const numbers = s.numbers.length ? `<section class="ssa-card"><h3 class="ssa-card__title">Numbers to remember</h3><ul class="sheet-numbers">${s.numbers.map((n) =>
+      `<li><span class="sheet-value${String(n.value).length > 22 ? " sheet-value--long" : ""}">${esc(n.value)}</span><span>${esc(n.meaning)} ${citeChip(n.cite)}</span></li>`).join("")}</ul></section>` : "";
+  const questions = s.questions.length ? `<section class="ssa-card"><h3 class="ssa-card__title">Check yourself</h3>${s.questions.map((x, i) =>
+      `<details class="sheet-q"><summary><b>${i + 1}.</b> ${esc(x.q)} <span class="sheet-show">Show answer</span></summary><p>${esc(x.a)} ${citeChip(x.cite)}</p></details>`).join("")}</section>` : "";
+  view.innerHTML = `${back}<section class="sheet-head">
+      <p class="eyebrow-sm">Study sheet</p><h2>${esc(title)}</h2>
+      <p class="muted small">Fact-checked against the slides · covers ${qy.covered_pct ?? "?"}% of ${qy.content_slides ?? "?"} content slides · made ${esc(s.generated_at || "")}</p>
+      <div class="row-between" style="justify-content:flex-start">
+        <button class="ssa-btn ssa-btn--primary ssa-btn--sm" data-action="quiz" data-topic="${esc(title)}">Quiz me on this deck</button>
+        <button class="ssa-btn ssa-btn--secondary ssa-btn--sm" id="sheetRegen">Regenerate</button>
+        <button class="ssa-btn ssa-btn--secondary ssa-btn--sm" id="sheetPrint">Print</button>
+      </div>
+      ${gaps ? `<div class="notice small">Not in this sheet: ${esc(gaps)}. These are often title, discussion or activity slides; glance at them to be sure nothing is missing.</div>` : ""}
+    </section>
+    <div class="sheet-layout"><div class="sheet-main">${sections}</div><div class="sheet-side">${numbers}${terms}</div></div>
+    ${questions}`;
+  $("#sheetRegen").addEventListener("click", () => sheetView(source, true));
+  $("#sheetPrint").addEventListener("click", () => window.print());
 }
 
 document.addEventListener("click", (e) => {
@@ -195,18 +236,19 @@ document.addEventListener("click", (e) => {
   if (act === "plan") studyPlan();
   else if (act === "quiz") quizPrompt(a.dataset.topic || "");
   else if (act === "ask") ask(a.dataset.text);
-  else if (act === "summarize") summarize(a.dataset.source, a.dataset.title);
+  else if (act === "summarize") location.hash = "sheet/" + encodeURIComponent(a.dataset.source);
 });
 
 // ---------- views ----------
 const views = { home: homeView, content: contentView, calendar: calendarView, grades: gradesView };
-function currentTab() { return (location.hash.slice(1) in views) ? location.hash.slice(1) : "home"; }
+const sheetSource = () => (location.hash.startsWith("#sheet/") ? decodeURIComponent(location.hash.slice(7)) : null);
+function currentTab() { return sheetSource() ? "content" : (location.hash.slice(1) in views) ? location.hash.slice(1) : "home"; }
 
 async function route() {
   const tab = currentTab();
   document.querySelectorAll(".ssa-tabs a").forEach((a) => { if (a.dataset.tab === tab) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); });
   if (!state.course) return;
-  try { await views[tab](); } catch (e) { view.innerHTML = `<div class="ssa-card">${esc(e.message)}</div>`; }
+  try { await (sheetSource() ? sheetView(sheetSource()) : views[tab]()); } catch (e) { view.innerHTML = `<div class="ssa-card">${esc(e.message)}</div>`; }
 }
 window.addEventListener("hashchange", route);
 function refreshIfVisible() { if (["home", "grades"].includes(currentTab())) route(); }
@@ -264,7 +306,7 @@ async function contentView() {
   const textbook = state.materials.filter(isText).sort(byNum);
   const unit = (m) => (/\.pptx$/i.test(m.source) ? "slide" : "section") + (m.slides === 1 ? "" : "s");
   const row = (m) => `<li class="ssa-row"><span class="ssa-row__main">${esc(m.title)} <span class="muted small">· ${m.slides} ${unit(m)}</span></span>
-    <button class="ssa-btn ssa-btn--secondary ssa-btn--sm" data-action="summarize" data-source="${esc(m.source)}" data-title="${esc(m.title)}">Summarize</button></li>`;
+    <button class="ssa-btn ssa-btn--secondary ssa-btn--sm" data-action="summarize" data-source="${esc(m.source)}" data-title="${esc(m.title)}">Study sheet</button></li>`;
   const mine = state.uploaded ? `<div class="notice"><b>You added this course.</b> Its files stay on this computer.
       <div class="row-between" style="justify-content:flex-start;margin-top:8px">
         <label class="ssa-btn ssa-btn--primary ssa-btn--sm">Add files<input id="moreFiles" type="file" multiple hidden accept=".pptx,.pdf,.docx,.html,.htm,.txt,.md"></label>

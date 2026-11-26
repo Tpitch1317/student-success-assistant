@@ -1,6 +1,7 @@
 # Secrets and personal data: never commit
 .env
 courses/*/memory.db
+courses/*/studysheets/
 usage.jsonl
 # Courses students add from the portal hold their personal copies of course files
 courses/my-*/

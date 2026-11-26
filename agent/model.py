@@ -169,3 +169,11 @@ def get_model() -> Model:
     if provider == "claude-cli":
         return ClaudeCliModel(os.environ.get("CLAUDE_CLI_MODEL") or "haiku")
     raise ModelError(f"Unknown or unconfigured MODEL_PROVIDER: {provider}")
+
+
+def get_study_model() -> Model:
+    """The model for study sheets: built once per deck and cached, so worth a stronger model and more time."""
+    _load_env()
+    if os.environ.get("MODEL_PROVIDER", "gemini").lower() == "claude-cli":
+        return ClaudeCliModel(os.environ.get("CLAUDE_CLI_STUDY_MODEL") or "sonnet", timeout=420)
+    return get_model()

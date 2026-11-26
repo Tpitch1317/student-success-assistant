@@ -19,7 +19,8 @@ from agent.course import list_courses, load_course
 from agent.deadlines import load_deadlines
 from agent.ingest import COURSES_ROOT
 from agent.memory import Memory
-from agent.model import Message, Model, ModelError, get_model
+from agent.model import Message, Model, ModelError, get_model, get_study_model
+from agent.studysheet import SheetError, deck_chunks
 from agent.retrieve import WEAK_SCORE
 from agent.uploads import MAX_FILE_BYTES, NotEditable, UploadError, add_materials, create_course, delete_course
 
@@ -71,6 +72,7 @@ def _reply(r: AgentReply) -> dict:
 
 
 def create_app(model_factory: Callable[[], Model] = get_model, root: Path = COURSES_ROOT,
+               study_model_factory: Callable[[], Model] = get_study_model,
                min_score: float = WEAK_SCORE) -> FastAPI:
     app = FastAPI(title="Course Study Agent")
     app.state.root = Path(root)
@@ -185,6 +187,22 @@ def create_app(model_factory: Callable[[], Model] = get_model, root: Path = COUR
     @app.get("/api/materials")
     def materials(course_id: str):
         return static_agent(check_course(course_id)).materials()
+
+    @app.get("/api/studysheet")
+    def studysheet(course_id: str, source: str, refresh: bool = False):
+        agent = get_agent(course_id)
+        if not deck_chunks(agent.chunks, source):
+            raise HTTPException(404, "That file isn't in this course's materials.")
+        try:
+            model = study_model_factory()
+        except ModelError as e:
+            raise HTTPException(503, str(e))
+        try:
+            return agent.study_sheet(source, model=model, refresh=refresh)
+        except SheetError as e:
+            raise HTTPException(502, f"{e} Try Regenerate.")
+        except ModelError as e:
+            raise HTTPException(503, f"Couldn't reach the AI model: {e}")
 
     @app.post("/api/summarize")
     def summarize(body: SummarizeIn):

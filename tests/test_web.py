@@ -108,3 +108,20 @@ def test_progress_endpoint(client):
     client.post("/api/memory/consent", json={"course_id": "demo", "on": True})
     client.post("/api/quiz/result", json={"course_id": "demo", "topic": "insurance", "correct": 1, "total": 5})
     assert client.get("/api/progress", params={"course_id": "demo"}).json()["weak_topics"] == ["insurance"]
+
+
+def test_study_sheet_endpoint_builds_and_caches(tmp_path, client):
+    import json as _json
+
+    from agent.model import FakeModel as _FM
+
+    sheet = {"sections": [{"title": "Emergency funds", "slides": "2", "points": [{"text": "Cover 3-6 months.", "cite": "[ch3.pptx, slide 2]"}]}],
+             "terms": [], "numbers": [], "questions": []}
+    study = _FM([_json.dumps(sheet)])
+    c = TestClient(create_app(model_factory=lambda: FakeModel(), study_model_factory=lambda: study,
+                              root=client.app.state.root, min_score=0.1))
+    r = c.get("/api/studysheet", params={"course_id": "demo", "source": "ch3.pptx"})
+    assert r.status_code == 200 and r.json()["sections"][0]["title"] == "Emergency funds" and "quality" in r.json()
+    c.get("/api/studysheet", params={"course_id": "demo", "source": "ch3.pptx"})
+    assert len(study.calls) == 1
+    assert c.get("/api/studysheet", params={"course_id": "demo", "source": "nope.pptx"}).status_code == 404
