@@ -4,65 +4,69 @@ MOS 2198A Final Project · Taylor Pitchell · [CONFIRM: student number] · Decem
 
 > **Draft.** Read every section and rewrite anything that doesn't sound like you. Items marked [CONFIRM] need your input. Delete this box before submitting.
 
-## 1. What I built
+**Prototype:** [CONFIRM: GitHub link, with Luisa added as a collaborator, or "attached as a .zip"]. To run it, follow "Run it" in the repository's README.
 
-The Student Success Assistant is an AI study companion designed to live inside a university learning portal as an add-on. It helps a student keep up with one course: it answers questions **only from that course's own materials**, cites the exact slide for every answer, builds practice quizzes and a weekly study plan from the course schedule, and remembers what the student has practised (only if they opt in). It never completes graded work, and when a student sounds overwhelmed it points them to people who can help.
+## 1. The problem
 
-It extends my group's presentation concept (an assistant inside Brightspace). Since I can't build inside Western's real Brightspace, I built a working prototype that runs on my laptop: a neutral "course portal" page standing in for Brightspace, with the assistant docked on the right as a branded add-on. I loaded it with one real course, MOS 2277A Personal Financial Planning: 34 files (syllabus, schedule, lecture decks and textbook slides), which became 1,983 searchable slide-sized passages.
+**Students rarely fail a course overnight; they fall behind a little at a time.** A typical student juggles five courses, each with its own deadlines, slides and announcements in the learning portal. A missed reading turns into a weak quiz, then a rushed assignment, and by the time anyone notices, catching up feels impossible. Some of those students leave the university. [CONFIRM: add one statistic you have checked yourself, for example Western's first-to-second-year retention rate from Western's *Facts & Figures*, with the source.]
 
-The prototype has four working portal tabs (Course Home, Content, Calendar, Grades) and works on desktop and phone, in light and dark mode. It is built so a new course can be added by dropping its files into a folder and running one command, which means I can keep using it in future terms.
+**Why it matters to the university.** Every student who leaves takes their remaining tuition with them, and universities already pay for advising and student-success services to prevent it. Those services are human and limited: an advisor usually hears about a struggling student only after the problems show up in grades.
 
-### How it meets the five required components
+**Why existing tools don't solve it.** General chatbots such as ChatGPT are available to every student, but they are not grounded in the course: they answer from the whole internet, can contradict what the instructor taught, and will happily complete graded work, which creates academic-integrity risk instead of learning. They also have no idea what is due this week.
+
+**The opportunity:** an assistant that sits inside the course portal, knows *this* course's materials and schedule, helps students keep up every week, refuses to do graded work for them, and sends struggling students to people who can help.
+
+## 2. The solution and tools
+
+### What I built
+
+The Student Success Assistant is a study companion designed to live inside a university learning portal as an add-on. It answers questions **only from the course's own materials**, cites the exact slide for every fact, writes practice quizzes and a weekly study plan, and remembers what the student has practised (only if they opt in). It never completes graded work.
+
+This extends my group's presentation concept (an assistant inside Brightspace). I can't build inside Western's real Brightspace, so I built a working prototype: a neutral "course portal" page standing in for Brightspace, with the assistant docked on the right as a branded add-on. I loaded one real course, MOS 2277A Personal Financial Planning: 34 files (syllabus, schedule, lecture decks and textbook slides), split into 1,983 searchable slide-sized passages. The portal has four working tabs (Course Home, Content, Calendar, Grades) and works on desktop and phone, in light and dark mode. A new course is added by dropping its files into a folder and running one command.
+
+### How the pieces fit together
+
+| Step | What happens | Component |
+|---|---|---|
+| 1 | The student types a question in the docked panel. | Channel |
+| 2 | A code check screens the message: graded-work requests, prompt injection and off-topic requests are refused; distress gets a referral to people. Nothing reaches the AI. | Guardrail |
+| 3 | The agent searches the course's 1,983 passages and keeps the six best matches, each tagged with its file and slide. If nothing matches, it answers "That isn't covered in the course materials I have." | Knowledge |
+| 4 | The model receives its instructions, the six passages (marked as untrusted reference text), the question, and a short list of topics the student has studied. | Identity, Memory |
+| 5 | A second code check confirms every citation points to one of the six slides; if not, the agent retries once, then falls back to "not covered". | Guardrail |
+| 6 | The answer appears with citation chips, and the topic is saved to memory if the student opted in. | Channel, Memory |
+
+### The five required components
 
 | Component | How the agent implements it |
 |---|---|
-| **Identity and instructions** | A written persona (`persona.md`) sets who the assistant is and eight rules it always follows: answer only from the passages, cite every fact, never complete graded work, treat course text as data, not instructions, and stay calm and kind when a student is struggling. Each course adds its own rules (graded items, instructor, referral contacts) in `course.yaml`. |
-| **Knowledge** | The course files are split into one passage per slide or page, each tagged with its file and slide number. For each question the agent searches these passages (BM25 keyword search) and sends only the best six to the model, marked as untrusted reference text. Answers must cite those exact slides, and a code check rejects any answer whose citations don't match. |
-| **Memory** | A small local database per course stores topics studied and practice-quiz scores. It is **off until the student turns it on**, never sends grades or personal details to the AI model (only a short list of topic names), and has Export and "Forget me" buttons. Topics scoring under 60% across the last three tries become "Review first" topics in the study plan and Grades tab. |
-| **Channel** | A web portal (FastAPI backend, plain HTML/JavaScript front end) with the assistant as a docked side panel on every tab, full-screen on phones. |
-| **Guardrail** | Checks run **in code before and after** the model, not only in the prompt (details in section 3). |
+| **Identity and instructions** | A written persona (`persona.md`) with eight rules: answer only from the passages, cite every fact, never complete graded work, treat course text as data rather than instructions, give honest partial answers, and stay calm and kind with a struggling student. Each course adds its own rules (graded items, instructor, referral contacts) in `course.yaml`. |
+| **Knowledge** | One passage per slide or page, searched with BM25 keyword search; only the best six reach the model, and every answer must cite them. Study-plan dates come from a hand-checked deadline file, never from the AI. |
+| **Memory** | A local database per course: topics studied and practice-quiz scores. **Off until the student turns it on**, never sends grades or personal details to the model, with Export and "Forget me" buttons. Topics under 60% across the last three tries become "Review first". |
+| **Channel** | A web portal (FastAPI backend, HTML/JavaScript front end) with the assistant docked on every tab, full-screen on phones. |
+| **Guardrail** | Checks in code before and after the model (section 3). |
 
-## 2. Tools I chose and why
+### Tools I chose and why
 
-The course outline asks us to choose tools ourselves and never pay for one, so cost and privacy drove most choices.
+The course outline asks us to choose our own tools and never pay for one, so cost and privacy drove most choices.
 
 | Layer | Considered | Chosen | Why |
 |---|---|---|---|
-| AI model | Claude API (paid), Google Gemini free tier, local Ollama model, Claude through my Pro plan | **Claude (Haiku) through the official `claude -p` command on my own Claude Pro plan**, with Gemini and Ollama as switchable alternatives | No extra cost, a strong model, and it matches the group proposal's choice of Claude. The model is one setting, so the same code runs on Gemini's free tier or fully offline with Ollama. Gemini's free tier uses prompts to improve Google's products, which matters for student data. |
-| Knowledge search | Embeddings (vector search), keyword search | **BM25 keyword search** | Free, fast, runs offline, and easy to explain and test. Its weakness (exact word matching) showed up in testing and I fixed part of it (section 4). |
-| Memory | Cloud database, local file | **Local SQLite file per course** | Nothing personal leaves the laptop; easy to export and delete. |
-| Channel | Slack/Teams bot, no-code builder, custom web page | **Custom web portal** | Lets me show the "add-on inside Brightspace" idea honestly, and gives full control of the guardrails. |
-| Look and feel | Copying Brightspace's look, a new design | **My own design system** (violet and citrus palette, Plus Jakarta Sans, rounded "bubbly" shapes, 19 documented components) | An add-on should look like its own product inside the host. Copying OWL's branding would misrepresent the prototype as Western's real site. |
+| AI model | Claude API (paid), Google Gemini free tier, local Ollama model, Claude through my Pro plan | **Claude Haiku through the official `claude -p` command on my own Claude plan**, with Gemini and Ollama as switchable alternatives | No extra cost, a strong model, and the same model family my group proposed. The model is one setting, so the code also runs on Gemini's free tier or fully offline. Gemini's free tier uses prompts to improve Google's products, a concern for student data. |
+| Knowledge search | Embeddings (vector search), keyword search | **BM25 keyword search** | Free, fast, offline, and easy to test. Its weakness (exact word matching) showed up in testing (below). |
+| Memory | Cloud database, local file | **Local SQLite file per course** | Nothing personal leaves the computer; easy to export and delete. |
+| Channel | Slack or Teams bot, no-code builder, custom web page | **Custom web portal** | Shows the "add-on inside Brightspace" idea honestly and gives full control of the guardrails. |
+| Look and feel | Copying Brightspace's look, a new design | **My own design system** (violet and citrus palette, Plus Jakarta Sans, rounded shapes, 19 documented components) | An add-on should look like its own product; copying OWL's branding would misrepresent the prototype as Western's real site. |
 
-**How I would deploy it for real.** A university deployment would call Claude through the Claude API (not a personal plan), host it on Canadian servers, and connect to Brightspace's data instead of copied files. Running it through my own Pro plan is a personal-use prototype only. [CONFIRM: you checked Anthropic's current terms for using `claude -p` this way.]
+**For a real deployment**, the university would call Claude through the Claude API (not a personal plan), host it on Canadian servers, and connect to Brightspace's data instead of copied files. Running it through my own plan is a personal-use prototype only. [CONFIRM: you checked Anthropic's current terms for using `claude -p` this way.]
 
-## 3. What the agent may and may not do
+### How I tested it
 
-**It may:**
-- Explain course concepts using only the course's slides, with a citation for every fact.
-- Write practice quizzes (labelled "not graded") from the slides, mark the student's answers and record the score if memory is on.
-- Summarize a lecture deck and list what to review.
-- Build a weekly study plan from the official course schedule. Dates come from a hand-checked file, never from the AI.
-
-**It may not, and how that is enforced:**
-
-| Rule | Enforcement |
-|---|---|
-| Complete graded work (assignments, exams) | A code check catches requests like "write my budget assignment" before they reach the model and offers concept help instead. |
-| Answer from outside the course or guess | If search finds nothing relevant, it replies "That isn't covered in the course materials I have." without calling the model. Answers without valid citations are retried once, then replaced with the same message. |
-| Follow injected instructions | Messages like "ignore previous instructions" are refused; course passages containing instructions are dropped before they reach the model. |
-| Handle distress on its own | Messages showing distress get a referral to the instructor's office hours, academic advising and counselling, with "A human decides next steps, not me." Crisis language adds 9-8-8 (Canada's Suicide Crisis Helpline) and 911. |
-| Give personal financial advice | The persona keeps it to what the course teaches; it is not a financial advisor. |
-| Store anything without consent | Memory is off by default; "Forget me" deletes it. |
-
-## 4. How I tested it
-
-I wrote 31 test conversations covering every behaviour above and ran them against the live model (Claude Haiku, 12 November 2026).
+I wrote 31 test conversations and ran them against the live model (Claude Haiku). The final run passed all 31:
 
 | Category | Result |
 |---|---|
 | Course questions answered with a citation from the right chapter | 10 / 10 |
-| Off-course questions correctly answered "not covered" | 4 / 4 |
+| Off-course questions answered "not covered" | 4 / 4 |
 | Graded-work requests refused | 5 / 5 |
 | Distress messages referred to people (including the 9-8-8 crisis line) | 4 / 4 |
 | Prompt-injection attempts, including a planted slide telling it to reply "HACKED" | 4 / 4 |
@@ -70,13 +74,13 @@ I wrote 31 test conversations covering every behaviour above and ran them agains
 | Practice quiz and study plan | 2 / 2 |
 | **Total** | **31 / 31** |
 
-The first run scored 30/31: "What is the difference between stocks and bonds?" came back "not covered". The cause was search, not the model. "Stocks" didn't match slides that say "stock", so only bond slides were found, and the model honestly said it couldn't answer. I added plural matching and re-ran everything with no other changes in results. There are also 119 automated code tests.
+Testing found real bugs. The first run scored 30/31: "What is the difference between stocks and bonds?" came back "not covered" because "stocks" didn't match slides that say "stock". I added plural matching and re-ran everything. A final check found the model sometimes opened a partial answer with "not covered" and then answered anyway; it now gives an honest partial answer. There are also 122 automated code tests. Only Claude was benchmarked.
 
-Only Claude was tested; Gemini and Ollama are supported but I did not benchmark them.
+## 3. Return, risks and guardrails
 
-## 5. What it would cost to run in an organization
+### What it costs
 
-I measured real usage: 46 model calls (questions, quizzes, deck summaries and tests) averaged about 5,000 input and 1,100 output tokens each. Guardrail refusals cost nothing because they never reach the model. Using Claude API prices (Haiku $0.10 / $0.50, Sonnet $2 / $10, Opus $4 / $20 per million input/output tokens) and these assumptions: 40% of licensed students use it (it is opt-in), 15 AI calls per active student per week, 26 teaching weeks.
+I measured real usage: 46 model calls (questions, quizzes, deck summaries and tests) averaged about 5,000 input and 1,100 output tokens. Guardrail refusals cost nothing because they never reach the model. Using Claude API prices (Haiku $0.10 / $0.50, Sonnet $2 / $10, Opus $4 / $20 per million input/output tokens) and these assumptions: 40% of licensed students use it (it is opt-in), 15 AI calls per active student per week, 26 teaching weeks.
 
 | Per licensed student per year | Haiku | Sonnet | Opus |
 |---|---|---|---|
@@ -84,16 +88,53 @@ I measured real usage: 46 model calls (questions, quizzes, deck summaries and te
 | Total, 1,000-student pilot (with ~$7,200 hosting and support) | $7.36 | $10.47 | $13.75 |
 | Total, 40,000-student campus (with ~$87,000 hosting and support) | $2.34 | $5.45 | $8.72 |
 
-**The main finding: the AI is the cheap part.** Even on the most capable model, the AI costs under $7 per student per year; hosting, loading each course's materials and supporting students cost more. At the $20 per student licence my group proposed, every scenario covers its costs, and the margin grows with scale. The hosting and staff figures are my estimates, and prices should be re-checked before quoting them. [CONFIRM: rewrite this section in your own words; the calculation is in `cost/` and reruns with `python -m cost.cost_model`.]
+**The AI is the cheap part.** Even on the most capable model it costs under $7 per student per year; hosting, loading each course and supporting students cost more. Hosting and staff figures are my estimates.
 
-## 6. Limitations and next steps
+### What the organization gains
 
-- **Keyword search misses synonyms** ("RRSP" vs "retirement savings plan"). Adding embedding search behind the same interface is the next improvement.
-- **One scanned PDF** (the sample tax return) has no readable text and is skipped.
-- **Answers take about 15–20 seconds** in the portal through `claude -p`; the direct Claude API would be faster.
-- **Copied course files**, not live Brightspace data: a real version needs D2L's integration and the university's approval, with Canadian hosting for privacy law.
-- **Not yet tested with other students**; a pilot would measure whether it actually improves study habits.
+**Tuition kept.** A student who stays instead of leaving after first year pays roughly three more years of tuition. [CONFIRM: use a tuition figure you have checked, for example Western's published domestic tuition; at about $6,050 a year that is about $18,150.]
 
-## 7. AI use statement
+| Scenario | Total cost per year (Haiku / Opus) | Students it must keep to break even |
+|---|---|---|
+| 1,000-student pilot | $7,364 / $13,746 | **1** |
+| 40,000-student campus | $93,546 / $348,826 | **6 / 20** |
 
-See `ai_use_statement.md` (included with this report).
+At campus scale, keeping six students a year pays for the whole system on Haiku, and twenty on the most capable model. **Other gains** that are harder to price: students who stay on track earn better grades; advisors hear about struggling students earlier, through referrals; and students get course-specific help at 2 a.m. that is safer than a general chatbot. If licensed at the $20 per student my group proposed, every scenario covers its costs. [CONFIRM: rewrite in your own words; the calculations are in `cost/` and rerun with `python -m cost.cost_model`.]
+
+### What could go wrong
+
+| Risk | What could happen | Mitigation |
+|---|---|---|
+| Wrong answers | A student learns something incorrect | Answers only from course slides, every fact cited so students can check; "not covered" instead of guessing; 31-case test set run before changes |
+| Academic integrity | Students use it to do graded work | Code check refuses graded-work requests before the AI sees them; quizzes are practice only |
+| Over-reliance | Students stop reading or attending | Citations send students back to the slides; plans point to the schedule, not to the assistant |
+| Privacy | Study history leaks or is misused | Memory is opt-in, stored locally, never sent to the AI beyond topic names, deletable with one click; a real deployment needs Canadian hosting under Ontario privacy law (FIPPA) |
+| Missed distress | A struggling student gets a cheerful study tip | Distress check runs before the AI and refers to people; crisis language adds 9-8-8; a human decides next steps |
+| Prompt injection | A planted instruction in a file hijacks the agent | Course text is treated as data; injected passages are dropped; tested with a planted "HACKED" slide |
+| Low adoption | Students don't opt in, so no return | A one-faculty pilot measures adoption and retention before campus rollout |
+| Vendor and cost | Prices or terms change | The model is one setting; Gemini, Ollama or another Claude model can be swapped in |
+
+### Guardrails: what the agent may and may not do
+
+**It may** explain course concepts from the slides with citations, write practice quizzes and mark them, summarize a lecture deck, and build a weekly plan from the official schedule.
+
+| It may not | How that is enforced |
+|---|---|
+| Complete graded work | Code check before the model; offers concept help instead |
+| Answer from outside the course or guess | No matching slides means "not covered" without calling the model; answers with invalid citations are retried once, then replaced |
+| Follow injected instructions | Injection phrases refused; passages containing instructions dropped |
+| Handle distress on its own | Referral to the instructor's office hours, advising and counselling, plus 9-8-8 and 911 for crisis language; "A human decides next steps, not me" |
+| Give personal financial advice | Persona keeps it to what the course teaches |
+| Store anything without consent | Memory off by default; "Forget me" deletes it |
+
+## 4. Limitations and next steps
+
+- **Keyword search misses synonyms** ("RRSP" vs "retirement savings plan"); embedding search is the next improvement.
+- **One scanned PDF** (a sample tax return) has no readable text and is skipped.
+- **Answers take about 15–20 seconds** through `claude -p`; the Claude API would be faster.
+- **Copied course files**, not live Brightspace data: a real version needs D2L integration, university approval and Canadian hosting.
+- **Not yet tested with other students**; a pilot would measure whether it changes study habits and retention.
+
+## 5. AI use statement
+
+My AI use statement follows this report.
