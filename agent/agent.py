@@ -15,7 +15,7 @@ from agent.ingest import COURSES_ROOT, load_chunks
 from agent.memory import Memory
 from agent.model import Message, Model, ModelError
 from agent.retrieve import WEAK_SCORE, Hit, Retriever
-from agent.studysheet import build_sheet, deck_chunks
+from agent.studysheet import _cache_path, build_sheet, deck_chunks
 
 RETRY_TEXT = "I couldn't reach the AI model just now. Please try again in a moment."
 NO_INDEX_TEXT = "There are no course materials loaded for this course yet. Add files to its materials folder and run ingest."
@@ -140,7 +140,14 @@ class Agent:
         for c in self.chunks:
             if not scan_chunk(c.text):
                 counts[c.source] = counts.get(c.source, 0) + 1
-        return [{"source": s, "title": re.sub(r"^MOS\d+_", "", Path(s).stem), "slides": n} for s, n in counts.items()]
+        week_of = {f: w["date"] for w in self.course.weeks for f in w["files"]}
+        sheets = self.root / self.course_id / "studysheets"
+        folder = self.root / self.course_id / "materials"
+        on_disk = sorted(p.name for p in folder.iterdir() if p.is_file() and not p.name.startswith(".")) if folder.exists() else []
+        sources = list(counts) + [f for f in on_disk if f not in counts]
+        return [{"source": s, "title": self.course.titles.get(s) or re.sub(r"^MOS\d+_", "", Path(s).stem), "slides": counts.get(s, 0),
+                 "readable": s in counts, "week": week_of.get(s), "sheet_ready": _cache_path(sheets, s).exists()}
+                for s in sources]
 
     def summarize(self, source: str, max_chars: int = 12000) -> AgentReply:
         chunks = [c for c in self.chunks if c.source == source and not scan_chunk(c.text)]

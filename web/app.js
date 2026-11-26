@@ -309,28 +309,71 @@ async function homeView() {
 }
 
 async function contentView() {
-  state.materials = state.materials || await api(`/api/materials?${q(state.course)}`);
+  state.materials = await api(`/api/materials?${q(state.course)}`);  // fresh: "sheet ready" changes after a build
+  const mats = state.materials;
   const isText = (m) => /^Chapter \d+$/.test(m.title);
   const byNum = (a, b) => a.title.localeCompare(b.title, undefined, { numeric: true });
-  const lectures = state.materials.filter((m) => !isText(m)).sort(byNum);
-  const textbook = state.materials.filter(isText).sort(byNum);
   const unit = (m) => (/\.pptx$/i.test(m.source) ? "slide" : "section") + (m.slides === 1 ? "" : "s");
-  const row = (m) => `<li class="ssa-row"><span class="ssa-row__main">${esc(m.title)} <span class="muted small">· ${m.slides} ${unit(m)}</span></span>
-    <button class="ssa-btn ssa-btn--secondary ssa-btn--sm" data-action="summarize" data-source="${esc(m.source)}" data-title="${esc(m.title)}">Study sheet</button></li>`;
+  const topicOf = (iso) => { const d = (state.deadlines || []).find((x) => x.kind === "class" && x.date === iso); return d ? d.title.replace(/^Class:\s*/, "") : ""; };
+  const nextClass = (state.deadlines || []).find((x) => x.kind === "class" && !x.past);
+  const kindOf = (m) => (m.week ? "lecture" : isText(m) ? "textbook" : "document");
+  const card = (m) => `<article class="deck-card${nextClass && m.week === nextClass.date ? " deck-card--now" : ""}" data-kind="${kindOf(m)}" data-ready="${m.sheet_ready}" data-text="${esc((m.title + " " + topicOf(m.week)).toLowerCase())}">
+      <h4 class="deck-card__title">${esc(m.title)}</h4>
+      <p class="deck-card__meta">${m.readable ? `${m.slides} ${unit(m)}` : "No readable text (scanned or image-only)"}</p>
+      ${m.sheet_ready ? '<span class="ssa-badge ssa-badge--correct">✓ Sheet ready</span>' : ""}
+      ${m.readable ? `<div class="deck-card__actions">
+        <button class="ssa-btn ssa-btn--primary ssa-btn--sm" data-action="summarize" data-source="${esc(m.source)}" data-title="${esc(m.title)}">Study sheet</button>
+        <button class="ssa-btn ssa-btn--secondary ssa-btn--sm" data-action="quiz" data-topic="${esc(m.title)}">Quiz me</button></div>` : ""}
+    </article>`;
+  const group = (title, sub, items, opts = {}) => items.length ? `<section class="deck-group" ${opts.attr || ""}>
+      <div class="deck-group__head"><h3>${esc(title)}</h3>${sub ? `<span class="muted small">${esc(sub)}</span>` : ""}${opts.badge || ""}</div>
+      <div class="deck-grid">${items.map(card).join("")}</div></section>` : "";
+
+  let body = "";
+  if (state.uploaded) {
+    body = group("Your files", `${mats.length} file${mats.length === 1 ? "" : "s"}`, [...mats].sort(byNum));
+  } else {
+    const weeks = [...new Set(mats.filter((m) => m.week).map((m) => m.week))].sort().reverse();
+    body = `<div class="deck-weeks">${weeks.map((w) => group(`Week of ${fmtDate(w).replace(/^\w+,\s*/, "")}`, topicOf(w), mats.filter((m) => m.week === w),
+      nextClass && w === nextClass.date ? { badge: '<span class="ssa-badge ssa-badge--brand">Next class</span>', attr: 'data-week="now"' } : { attr: "data-week" })).join("")}</div>`;
+    body += group("Course documents", "Syllabus, schedule and handouts", mats.filter((m) => kindOf(m) === "document").sort(byNum));
+    const tb = mats.filter(isText).sort(byNum);
+    if (tb.length) body += `<details class="deck-group deck-group--textbook" id="textbookGroup"><summary class="deck-group__head"><h3>Textbook slides</h3><span class="muted small">${tb.length} decks · supplementary</span></summary>
+      <div class="deck-grid">${tb.map(card).join("")}</div></details>`;
+  }
   const mine = state.uploaded ? `<div class="notice"><b>You added this course.</b> Its files stay on this computer.
       <div class="row-between" style="justify-content:flex-start;margin-top:8px">
         <label class="ssa-btn ssa-btn--primary ssa-btn--sm">Add files<input id="moreFiles" type="file" multiple hidden accept=".pptx,.pdf,.docx,.html,.htm,.txt,.md"></label>
         <button class="ssa-btn ssa-btn--danger ssa-btn--sm" id="removeCourse">Remove this course</button>
       </div><div id="uploadStatus" class="small" role="status"></div></div>` : "";
-  view.innerHTML = `${mine}<section class="ssa-card"><h2 class="ssa-card__title">Course content</h2>
-    ${state.materials.length ? `<input class="ssa-input deck-filter" id="filter" placeholder="${state.uploaded ? "search your files" : "mortgage"}" aria-label="Filter materials">` : ""}
-    ${lectures.length ? `<h3 class="group-title">${state.uploaded ? "Your files" : "Lectures and handouts"}</h3><ul class="ssa-list">${lectures.map(row).join("")}</ul>` : ""}
-    ${textbook.length ? `<h3 class="group-title">Textbook slides (supplementary)</h3><ul class="ssa-list">${textbook.map(row).join("")}</ul>` : ""}
-    ${state.materials.length ? "" : '<p class="muted">No files yet. Use <b>Add files</b> above to upload your slides, notes or course outline.</p>'}</section>`;
-  $("#filter")?.addEventListener("input", (e) => {
-    const t = e.target.value.toLowerCase();
-    view.querySelectorAll("li.ssa-row").forEach((li) => (li.hidden = !li.textContent.toLowerCase().includes(t)));
-  });
+  const chips = state.uploaded ? ["all", "ready"] : ["all", "lecture", "textbook", "ready"];
+  const chipLabel = { all: "All", lecture: "Lectures", textbook: "Textbook", ready: "Sheet ready" };
+  view.innerHTML = `${mine}<section class="content-head">
+      <h2 class="cal-title">Course content</h2>
+      ${mats.length ? `<div class="content-tools"><input class="ssa-input content-search" id="filter" type="search" placeholder="Search decks and topics" aria-label="Search decks and topics">
+        <div class="cal-seg" role="group" aria-label="Filter">${chips.map((c) => `<button data-filter="${c}" aria-pressed="${c === "all"}">${chipLabel[c]}</button>`).join("")}</div></div>` : ""}
+    </section>
+    ${mats.length ? body : '<p class="muted">No files yet. Use <b>Add files</b> above to upload your slides, notes or course outline.</p>'}
+    <p class="muted small" id="noMatch" hidden>No decks match. Try another search.</p>`;
+  let mode = "all";
+  const apply = () => {
+    const t = ($("#filter")?.value || "").trim().toLowerCase();
+    let shown = 0;
+    view.querySelectorAll(".deck-card").forEach((c) => {
+      const okKind = mode === "all" || (mode === "ready" ? c.dataset.ready === "true" : c.dataset.kind === mode);
+      const ok = okKind && (!t || c.dataset.text.includes(t));
+      c.hidden = !ok; if (ok) shown++;
+    });
+    view.querySelectorAll(".deck-group").forEach((g) => { g.hidden = ![...g.querySelectorAll(".deck-card")].some((c) => !c.hidden); });
+    const tbg = $("#textbookGroup"); if (tbg && (mode === "textbook" || (t && !tbg.hidden))) tbg.open = true;
+    $("#noMatch").hidden = shown > 0;
+  };
+  view.querySelectorAll("[data-filter]").forEach((b) => b.addEventListener("click", () => {
+    mode = b.dataset.filter;
+    view.querySelectorAll("[data-filter]").forEach((x) => x.setAttribute("aria-pressed", x === b));
+    apply();
+  }));
+  $("#filter")?.addEventListener("input", apply);
   if (!state.uploaded) return;
   $("#moreFiles").addEventListener("change", async (e) => {
     const out = $("#uploadStatus");

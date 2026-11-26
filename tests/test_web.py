@@ -138,3 +138,27 @@ def test_events_api_crud(client):
     assert client.delete(f"/api/events/{eid}", params={"course_id": "demo"}).status_code == 200
     assert client.get("/api/events", params={"course_id": "demo"}).json() == []
     assert client.delete("/api/events/nope", params={"course_id": "demo"}).status_code == 404
+
+
+def test_materials_include_week_sheet_and_unreadable(tmp_path):
+    import json as _json
+
+    import yaml as _yaml
+
+    d = tmp_path / "wk"
+    (d / "index").mkdir(parents=True)
+    (d / "materials").mkdir()
+    for f in ("lec1.pptx", "lec2.pptx", "scan.pdf", "textbook.pptx"):
+        (d / "materials" / f).write_bytes(b"x")
+    (d / "course.yaml").write_text(_yaml.safe_dump({"id": "wk", "name": "Weekly", "instructor": "",
+        "weeks": [{"date": "2026-09-14", "files": ["lec1.pptx", "scan.pdf"]}, {"date": "2026-09-21", "files": ["lec2.pptx"]}]}))
+    (d / "index" / "chunks.json").write_text(_json.dumps([
+        {"course_id": "wk", "source": s, "locator": "slide 1", "text": "Some real slide text here"} for s in ("lec1.pptx", "lec2.pptx", "textbook.pptx")]))
+    (d / "studysheets").mkdir()
+    from agent.studysheet import _cache_path
+    _cache_path(d / "studysheets", "lec2.pptx").write_text("{}")
+    c = TestClient(create_app(model_factory=lambda: FakeModel(), root=tmp_path))
+    m = {x["source"]: x for x in c.get("/api/materials", params={"course_id": "wk"}).json()}
+    assert m["lec1.pptx"]["week"] == "2026-09-14" and m["lec2.pptx"]["week"] == "2026-09-21" and m["textbook.pptx"]["week"] is None
+    assert m["lec2.pptx"]["sheet_ready"] is True and m["lec1.pptx"]["sheet_ready"] is False
+    assert m["scan.pdf"]["readable"] is False and m["scan.pdf"]["slides"] == 0 and m["lec1.pptx"]["readable"] is True

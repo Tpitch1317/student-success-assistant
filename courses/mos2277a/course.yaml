@@ -16,3 +16,23 @@ referrals:
   - "Your instructor, Barry Hawn, during office hours (Monday 1:00-3:00 pm, SSC 4405) or by email at bhawn@uwo.ca"
   - "Your academic advisor or Academic Counselling at King's University College"
   - "Student wellness and counselling services at your university"
+# Lecture files per class week, copied from the OWL Brightspace Content modules (Fall 2026).
+# Files not listed here (syllabus, schedule, textbook slides) are shown in their own groups.
+weeks:
+  - {date: 2026-09-14, files: ["MOS2277_Opening Day Remarks Fall 2026 - Kings.pptx", "MOS2277_Chapter 3 - Fall 2026 Lecture.pptx"]}
+  - {date: 2026-09-21, files: ["MOS2277_Chapter 4 - Taxes Fall 2026 - OWL.pptx", "MOS2277_Federal Return 2025.pdf", "MOS2277_Chapter 4 - Taxes Fall 2026 - Full.pptx"]}
+  - {date: 2026-09-28, files: ["MOS2277_Chapter 6 - Fall 2026.pptx"]}
+  - {date: 2026-10-05, files: ["MOS2277_Chapter 5 - Fall 2026.pptx", "MOS2277_Chapter 7 Buying a House - Fall 2026.pptx"]}
+  - {date: 2026-10-19, files: ["MOS2277_Chapter 7 Financial Realities of Home Ownership - Fall 2026.pptx"]}
+  - {date: 2026-10-26, files: ["MOS2277_Chapter 8 - Fall 2026.pptx", "MOS2277_Chapter 9 -  Fall 2026.pptx"]}
+  - {date: 2026-11-09, files: ["MOS2277_Chapter 10 - Investing Fundamentals Fall 2026 (OWL).pptx"]}
+  - {date: 2026-11-16, files: ["MOS2277_Investing Fundamentals Part II - Fall 2026.pptx"]}
+  - {date: 2026-11-23, files: ["MOS2277_Investing Fundamentals Part III - Fall 2026 (OWL).pptx"]}
+  - {date: 2026-11-30, files: ["MOS2277_Investing Fundamentals Part IV - Fall 2026 (OWL).pptx"]}
+  - {date: 2026-12-07, files: ["MOS2277_Investing Fundamentals Part V - Fall 2026.pptx"]}
+# Friendlier display names for files whose names are codes.
+titles:
+  "MOS2277_mos2277a_570_2026-27_hawn.pdf": "Course syllabus (Fall 2026)"
+  "MOS2277_Student_Registration_Handout_hawn79845.pdf": "Textbook registration handout"
+  "MOS2277_Weekly Class Schedule - Section 570 - Copy.pdf": "Weekly class schedule (Section 570)"
+  "MOS2277_Federal Return 2025.pdf": "Sample federal tax return (2025)"

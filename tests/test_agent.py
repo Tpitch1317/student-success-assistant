@@ -158,7 +158,8 @@ def test_quiz_strips_repeated_label_from_questions(pack):
 def test_materials_lists_decks_with_slide_counts(pack):
     a, _ = agent(pack)
     mats = a.materials()
-    assert {"source": "ch3.pptx", "title": "ch3", "slides": 1} in mats and all("evil" not in m["source"] for m in mats)
+    assert any(m["source"] == "ch3.pptx" and m["title"] == "ch3" and m["slides"] == 1 and m["readable"] for m in mats)
+    assert all("evil" not in m["source"] for m in mats)
 
 
 def test_summarize_cites_only_that_deck(pack):

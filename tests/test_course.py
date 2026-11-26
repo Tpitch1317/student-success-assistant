@@ -75,3 +75,8 @@ def test_missing_deadlines_file_returns_empty(tmp_path):
 def test_real_deadlines_include_both_assignments_and_midterm():
     kinds = [(d.kind, d.date.isoformat()) for d in load_deadlines("mos2277a")]
     assert ("assignment", "2026-10-05") in kinds and ("assignment", "2026-11-09") in kinds and ("exam", "2026-11-02") in kinds
+
+
+def test_real_course_has_weeks_and_titles():
+    c = load_course("mos2277a")
+    assert len(c.weeks) == 11 and c.titles["MOS2277_mos2277a_570_2026-27_hawn.pdf"] == "Course syllabus (Fall 2026)"

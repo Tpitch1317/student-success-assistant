@@ -166,3 +166,31 @@ a { color: var(--brand-text); font-weight: 700; }
   .cal-grid { gap: 3px; }
   .cal-title { font-size: 22px; line-height: 28px; }
 }
+
+/* Content tab: decks as cards grouped by class week */
+.view:has(.deck-group) { max-width: 1440px; }
+.content-head { display: grid; gap: var(--space-3); margin-bottom: var(--space-4); }
+.content-tools { display: flex; gap: var(--space-3); flex-wrap: wrap; align-items: center; }
+.content-search { flex: 1; min-width: 200px; max-width: 420px; }
+.deck-group { margin-bottom: var(--space-6); }
+.deck-group__head { display: flex; align-items: baseline; gap: var(--space-3); flex-wrap: wrap; margin-bottom: var(--space-3); }
+.deck-group__head h3 { margin: 0; font: 700 17px/24px var(--font-sans); }
+.deck-group--textbook summary { cursor: pointer; list-style: none; }
+.deck-group--textbook summary::-webkit-details-marker { display: none; }
+.deck-group--textbook summary h3::before { content: "▸ "; color: var(--brand-text); }
+.deck-group--textbook[open] summary h3::before { content: "▾ "; }
+.deck-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: var(--space-3); }
+.deck-card { display: flex; flex-direction: column; gap: 6px; padding: var(--space-4); background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); min-width: 0; transition: border-color .15s, transform .15s; }
+.deck-card:hover { border-color: var(--brand-line); transform: translateY(-1px); }
+.deck-card--now { border: 2px solid var(--brand); }
+.deck-card[hidden], .deck-group[hidden] { display: none; }
+.deck-card__title { margin: 0; font: 700 15px/21px var(--font-sans); overflow-wrap: anywhere; }
+.deck-card__meta { margin: 0; font-size: 13px; line-height: 18px; color: var(--ink-muted); }
+.deck-card .ssa-badge { align-self: flex-start; }
+.deck-card__actions { display: flex; gap: var(--space-2); flex-wrap: wrap; margin-top: auto; padding-top: 6px; }
+.deck-weeks { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: var(--space-4); margin-bottom: var(--space-6); }
+.deck-weeks .deck-group { margin: 0; padding: var(--space-4); border-radius: var(--radius-lg); background: var(--surface-sunken); }
+.deck-weeks .deck-group[data-week="now"] { background: var(--brand-soft); }
+.deck-weeks .deck-group__head { display: grid; gap: 2px; }
+.deck-weeks .deck-grid { grid-template-columns: 1fr; }
+.deck-weeks .deck-card--now { border-width: 2px; }
