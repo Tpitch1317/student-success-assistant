@@ -22,7 +22,9 @@ MOS 2198A Final Project · Taylor Pitchell · [CONFIRM: student number] · Decem
 
 The Student Success Assistant is a study companion designed to live inside a university learning portal as an add-on. It answers questions **only from the course's own materials**, cites the exact slide for every fact, writes practice quizzes and a weekly study plan, and remembers what the student has practised (only if they opt in). It never completes graded work.
 
-This extends my group's presentation concept (an assistant inside Brightspace). I can't build inside Western's real Brightspace, so I built a working prototype: a neutral "course portal" page standing in for Brightspace, with the assistant docked on the right as a branded add-on. I loaded one real course, MOS 2277A Personal Financial Planning: 34 files (syllabus, schedule, lecture decks and textbook slides), split into 1,983 searchable slide-sized passages. The portal has four working tabs (Course Home, Content, Calendar, Grades) and works on desktop and phone, in light and dark mode. A new course is added by dropping its files into a folder and running one command.
+This extends my group's presentation concept (an assistant inside Brightspace). I can't build inside Western's real Brightspace, so I built a working prototype: a neutral "course portal" page standing in for Brightspace, with the assistant docked on the right as a branded add-on. I loaded one real course, MOS 2277A Personal Financial Planning: 34 files (syllabus, schedule, lecture decks and textbook slides), split into 1,983 searchable slide-sized passages. The portal has four working tabs (Course Home, Content, Calendar, Grades) and works on desktop and phone, in light and dark mode.
+
+**Students can add their own courses.** A "+ Add a course" button lets a student create a course and upload their own slides, PDFs, Word files or notes; the assistant then answers from them with citations, just like the built-in course. This stands in for reading course materials directly from Brightspace in a real deployment. Every student-added course gets the same strict guardrails (no graded work, no answers to live quizzes or exams), the files stay on the student's computer, and only student-added courses can be changed or removed, never the official one. This feature was built by my teammate Yifan with my instructor's approval (section 5).
 
 ### How the pieces fit together
 
@@ -74,7 +76,7 @@ I wrote 31 test conversations and ran them against the live model (Claude Haiku)
 | Practice quiz and study plan | 2 / 2 |
 | **Total** | **31 / 31** |
 
-Testing found real bugs. The first run scored 30/31: "What is the difference between stocks and bonds?" came back "not covered" because "stocks" didn't match slides that say "stock". I added plural matching and re-ran everything. A final check found the model sometimes opened a partial answer with "not covered" and then answered anyway; it now gives an honest partial answer. There are also 122 automated code tests. Only Claude was benchmarked.
+Testing found real bugs. The first run scored 30/31: "What is the difference between stocks and bonds?" came back "not covered" because "stocks" didn't match slides that say "stock". I added plural matching and re-ran everything. A final check found the model sometimes opened a partial answer with "not covered" and then answered anyway; it now gives an honest partial answer. There are also 149 automated code tests, including tests proving uploads can't change the official course or write files outside a course's folder. Only Claude was benchmarked.
 
 ## 3. Return, risks and guardrails
 
@@ -111,6 +113,7 @@ At campus scale, keeping six students a year pays for the whole system on Haiku,
 | Privacy | Study history leaks or is misused | Memory is opt-in, stored locally, never sent to the AI beyond topic names, deletable with one click; a real deployment needs Canadian hosting under Ontario privacy law (FIPPA) |
 | Missed distress | A struggling student gets a cheerful study tip | Distress check runs before the AI and refers to people; crisis language adds 9-8-8; a human decides next steps |
 | Prompt injection | A planted instruction in a file hijacks the agent | Course text is treated as data; injected passages are dropped; tested with a planted "HACKED" slide |
+| Uploaded files | A student uploads material they shouldn't share, or a harmful file | Upload asks the student to confirm the files are theirs to use for their own study; files stay on their computer and out of the shared repository; file names are cleaned and size and type are limited |
 | Low adoption | Students don't opt in, so no return | A one-faculty pilot measures adoption and retention before campus rollout |
 | Vendor and cost | Prices or terms change | The model is one setting; Gemini, Ollama or another Claude model can be swapped in |
 
@@ -135,6 +138,6 @@ At campus scale, keeping six students a year pays for the whole system on Haiku,
 - **Copied course files**, not live Brightspace data: a real version needs D2L integration, university approval and Canadian hosting.
 - **Not yet tested with other students**; a pilot would measure whether it changes study habits and retention.
 
-## 5. AI use statement
+## 5. Contributions and AI use
 
-My AI use statement follows this report.
+This is an individual project. With my instructor's approval [CONFIRM: date of the instructor's OK], my teammate Yifan contributed one feature through a reviewed pull request: student-added courses and file uploads, including default guardrails for those courses and two search fixes for small courses and long Word or text files. Yifan built it with Claude Code generating the code and tests, and specified, reviewed and tested it. I reviewed and merged it. Everything else (the scope, design decisions, course setup, testing and this report) is my own work, with AI assistance declared in my AI use statement, which follows this report.
