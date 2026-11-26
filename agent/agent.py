@@ -9,6 +9,7 @@ from pathlib import Path
 
 from agent.course import load_course, load_persona
 from agent.deadlines import load_deadlines, weekly_plan
+from agent.events import PersonalEvents
 from agent.guardrails import CITATION, NOT_COVERED, normalize_citations, post_check, pre_check, scan_chunk
 from agent.ingest import COURSES_ROOT, load_chunks
 from agent.memory import Memory
@@ -179,7 +180,8 @@ class Agent:
         self.memory.record_quiz(topic, correct, total)
 
     def plan(self, today: date) -> AgentReply:
-        weeks = weekly_plan(load_deadlines(self.course_id, root=self.root), today)
+        mine = PersonalEvents(self.course_id, root=self.root).as_deadlines()
+        weeks = weekly_plan(load_deadlines(self.course_id, root=self.root) + mine, today)
         lines = [f"Study plan for {self.course.name} (from the course schedule, as of {today.isoformat()})"]
         if not weeks:
             lines.append("No upcoming dates in the course schedule.")

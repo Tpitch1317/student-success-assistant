@@ -125,3 +125,16 @@ def test_study_sheet_endpoint_builds_and_caches(tmp_path, client):
     c.get("/api/studysheet", params={"course_id": "demo", "source": "ch3.pptx"})
     assert len(study.calls) == 1
     assert c.get("/api/studysheet", params={"course_id": "demo", "source": "nope.pptx"}).status_code == 404
+
+
+def test_events_api_crud(client):
+    r = client.post("/api/events", json={"course_id": "demo", "title": "Study session", "date": "2099-01-03", "kind": "study"})
+    assert r.status_code == 201
+    eid = r.json()["id"]
+    assert client.get("/api/events", params={"course_id": "demo"}).json()[0]["title"] == "Study session"
+    assert client.put(f"/api/events/{eid}", json={"course_id": "demo", "title": "Longer session"}).status_code == 200
+    assert client.post("/api/events", json={"course_id": "demo", "title": "", "date": "2099-01-03", "kind": "study"}).status_code == 400
+    assert "Longer session" in client.get("/api/plan", params={"course_id": "demo"}).json()["text"]
+    assert client.delete(f"/api/events/{eid}", params={"course_id": "demo"}).status_code == 200
+    assert client.get("/api/events", params={"course_id": "demo"}).json() == []
+    assert client.delete("/api/events/nope", params={"course_id": "demo"}).status_code == 404

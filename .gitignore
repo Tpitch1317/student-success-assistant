@@ -2,6 +2,7 @@
 .env
 courses/*/memory.db
 courses/*/studysheets/
+courses/*/my_events.json
 usage.jsonl
 # Courses students add from the portal hold their personal copies of course files
 courses/my-*/

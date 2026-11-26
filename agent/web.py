@@ -21,6 +21,7 @@ from agent.ingest import COURSES_ROOT
 from agent.memory import Memory
 from agent.model import Message, Model, ModelError, get_model, get_study_model
 from agent.studysheet import SheetError, deck_chunks
+from agent.events import EventError, PersonalEvents
 from agent.retrieve import WEAK_SCORE
 from agent.uploads import MAX_FILE_BYTES, NotEditable, UploadError, add_materials, create_course, delete_course
 
@@ -59,6 +60,24 @@ class CourseIn(BaseModel):
 class ConsentIn(BaseModel):
     course_id: str
     on: bool
+
+
+class EventIn(BaseModel):
+    course_id: str
+    title: str
+    date: str
+    kind: str
+    time: str = ""
+    note: str = ""
+
+
+class EventPatch(BaseModel):
+    course_id: str
+    title: str | None = None
+    date: str | None = None
+    kind: str | None = None
+    time: str | None = None
+    note: str | None = None
 
 
 class NewCourseIn(BaseModel):
@@ -134,6 +153,35 @@ def create_app(model_factory: Callable[[], Model] = get_model, root: Path = COUR
         check_course(course_id)
         # The plan needs no model, so it works even when the model is unavailable.
         return _reply(static_agent(course_id).plan(today=date.today()))
+
+    # ---- the student's own calendar items (agent/events.py) ----------------------------
+    @app.get("/api/events")
+    def list_events(course_id: str):
+        return PersonalEvents(check_course(course_id), root=app.state.root).list()
+
+    @app.post("/api/events", status_code=201)
+    def add_event(body: EventIn):
+        try:
+            return PersonalEvents(check_course(body.course_id), root=app.state.root).add(
+                title=body.title, date=body.date, kind=body.kind, time=body.time, note=body.note)
+        except EventError as e:
+            raise HTTPException(400, str(e))
+
+    @app.put("/api/events/{event_id}")
+    def edit_event(event_id: str, body: EventPatch):
+        try:
+            return PersonalEvents(check_course(body.course_id), root=app.state.root).update(
+                event_id, **body.model_dump(exclude={"course_id"}))
+        except EventError as e:
+            raise HTTPException(404 if "no longer" in str(e) else 400, str(e))
+
+    @app.delete("/api/events/{event_id}")
+    def remove_event(event_id: str, course_id: str):
+        try:
+            PersonalEvents(check_course(course_id), root=app.state.root).delete(event_id)
+        except EventError as e:
+            raise HTTPException(404, str(e))
+        return {"ok": True}
 
     @app.get("/api/deadlines")
     def deadlines(course_id: str, all: bool = False):

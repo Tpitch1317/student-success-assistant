@@ -47,8 +47,18 @@ function chips(cites) {
 }
 
 async function api(path, body) {
-  const opts = body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {};
+  let opts = {};
+  if (body) {
+    const { _method, ...rest } = body;
+    opts = { method: _method || "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(rest) };
+  }
   const r = await fetch(path, opts);
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(data.detail || `Something went wrong (${r.status}). Try again.`);
+  return data;
+}
+async function apiDelete(path) {
+  const r = await fetch(path, { method: "DELETE" });
   const data = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(data.detail || `Something went wrong (${r.status}). Try again.`);
   return data;
@@ -399,16 +409,147 @@ $("#addForm").addEventListener("submit", async (e) => {
   }
 });
 
+// ---------- calendar: month grid + agenda, with the student's own items ----------
+const KIND_LABEL = { class: "Class", assignment: "Assignment", exam: "Exam", mine: "Yours", other: "Course" };
+const MY_KINDS = { study: "Study session", deadline: "Personal deadline", reminder: "Reminder" };
+const isoOf = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+const todayIso = () => isoOf(new Date());
+const shortTitle = (e) => e.title.replace(/^Class:\s*/, "");
+
+async function loadCalendar() {
+  const [official, mine] = await Promise.all([
+    api(`/api/deadlines?${q(state.course)}&all=true`), api(`/api/events?${q(state.course)}`)]);
+  const items = official.map((d) => ({ ...d, source: "course", cls: d.kind in KIND_LABEL ? d.kind : "other" }))
+    .concat(mine.map((m) => ({ ...m, source: "mine", cls: "mine", title: m.title, label: MY_KINDS[m.kind] })));
+  items.sort((a, b) => (a.date + (a.time || "")).localeCompare(b.date + (b.time || "")));
+  return items;
+}
+
+function calItem(e, compact = false) {
+  const time = e.time ? `${e.time} · ` : "";
+  if (compact) return `<button class="cal-pill cal-pill--${e.cls}" data-cal="${e.source === "mine" ? `edit:${e.id}` : `day:${e.date}`}" title="${esc(shortTitle(e))}">${esc(time + shortTitle(e))}</button>`;
+  const kind = e.source === "mine" ? e.label : KIND_LABEL[e.cls];
+  const sheet = e.kind === "class" && /\(ch ([\d/ ,]+)\)/i.test(e.title) ? "" : "";
+  return `<li class="cal-item"><span class="cal-dot cal-dot--${e.cls}"></span><span class="cal-item__main"><b>${esc(time + shortTitle(e))}</b>
+    <span class="muted small">${esc(kind)}${e.note ? ` · ${esc(e.note)}` : ""}</span></span>
+    ${e.source === "mine" ? `<button class="ssa-btn ssa-btn--secondary ssa-btn--sm" data-cal="edit:${e.id}">Edit</button>` : ""}${sheet}</li>`;
+}
+
 async function calendarView() {
-  const all = await api(`/api/deadlines?${q(state.course)}&all=true`);
-  const byMonth = {};
-  all.forEach((d) => { const k = new Date(d.date + "T12:00:00").toLocaleDateString(undefined, { month: "long", year: "numeric" }); (byMonth[k] ||= []).push(d); });
-  view.innerHTML = `<section class="ssa-card"><div class="row-between"><h2 class="ssa-card__title" style="margin:0">Course calendar</h2>
-    <button class="ssa-btn ssa-btn--primary ssa-btn--sm" data-action="plan">Build my study plan</button></div>
-    ${Object.entries(byMonth).map(([m, ds]) => `<h3 class="group-title">${esc(m)}</h3><ul class="ssa-list">${ds.map(deadlineRow).join("")}</ul>`).join("") || '<p class="muted">No dates in the course schedule.</p>'}
-    <p class="muted small">${state.uploaded
-      ? "You added this course yourself, so it has no checked schedule. Ask the assistant about dates in your course outline, and confirm them on OWL."
-      : "From the course syllabus and weekly schedule. The final exam date is set by the Registrar and isn't listed yet."}</p></section>`;
+  state.cal = state.cal || { month: new Date(new Date().getFullYear(), new Date().getMonth(), 1), mode: "month", selected: todayIso() };
+  const c = state.cal;
+  const items = await loadCalendar();
+  state.calItems = items;
+  const byDay = {};
+  items.forEach((e) => (byDay[e.date] ||= []).push(e));
+  const today = todayIso();
+  const tomorrow = isoOf(new Date(Date.now() + 864e5));
+  const horizon = isoOf(new Date(Date.now() + 28 * 864e5));
+  const monthName = c.month.toLocaleDateString(undefined, { month: "long", year: "numeric" });
+
+  // month grid: 6 rows starting on the Sunday on or before the 1st
+  const first = new Date(c.month); first.setDate(1 - first.getDay());
+  let cells = "";
+  for (let i = 0; i < 42; i++) {
+    const d = new Date(first); d.setDate(first.getDate() + i);
+    const iso = isoOf(d), evs = byDay[iso] || [];
+    const out = d.getMonth() !== c.month.getMonth();
+    cells += `<div class="cal-day${out ? " cal-day--out" : ""}${iso === today ? " cal-day--today" : ""}${iso === c.selected ? " cal-day--sel" : ""}" data-cal="day:${iso}" role="gridcell" tabindex="0" aria-label="${esc(d.toDateString())}${evs.length ? `, ${evs.length} item${evs.length > 1 ? "s" : ""}` : ""}">
+      <span class="cal-num">${d.getDate()}</span>${evs.slice(0, 3).map((e) => calItem(e, true)).join("")}${evs.length > 3 ? `<span class="cal-more">+${evs.length - 3} more</span>` : ""}</div>`;
+  }
+  const agendaGroups = {};
+  items.filter((e) => e.date >= today).forEach((e) => { const k = new Date(e.date + "T12:00:00").toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" }); (agendaGroups[k] ||= []).push(e); });
+  const main = c.mode === "month"
+    ? `<div class="cal-grid" role="grid">${["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((d) => `<div class="cal-dow" role="columnheader">${d}</div>`).join("")}${cells}</div>
+       <div class="cal-legend">${["class", "assignment", "exam", "mine"].map((k) => `<span><i class="cal-dot cal-dot--${k}"></i>${k === "mine" ? "Your items" : KIND_LABEL[k]}</span>`).join("")}</div>`
+    : (Object.entries(agendaGroups).map(([k, es]) => `<h3 class="group-title">${esc(k)}</h3><ul class="cal-list">${es.map((e) => calItem(e)).join("")}</ul>`).join("")
+       || '<p class="muted">Nothing coming up.</p>');
+  const soon = items.filter((e) => e.date === today || e.date === tomorrow);
+  const upcoming = items.filter((e) => e.date > tomorrow && e.date <= horizon);
+  const sel = byDay[c.selected] || [];
+  const selName = new Date(c.selected + "T12:00:00").toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
+
+  view.innerHTML = `<div class="cal-layout">
+    <section class="ssa-card cal-main">
+      <div class="cal-bar"><h2 class="cal-title">${esc(c.mode === "month" ? monthName : "Agenda")}</h2>
+        <div class="cal-controls">
+          <div class="cal-seg" role="group" aria-label="View"><button data-cal="mode:month" aria-pressed="${c.mode === "month"}">Month</button><button data-cal="mode:agenda" aria-pressed="${c.mode === "agenda"}">Agenda</button></div>
+          ${c.mode === "month" ? `<div class="cal-seg" role="group" aria-label="Change month"><button data-cal="nav:-1" aria-label="Previous month">‹</button><button data-cal="nav:0">Today</button><button data-cal="nav:1" aria-label="Next month">›</button></div>` : ""}
+          <button class="ssa-btn ssa-btn--primary ssa-btn--sm" data-cal="add:${c.selected}">+ Add</button>
+        </div></div>
+      ${main}
+    </section>
+    <aside class="cal-side">
+      <section class="ssa-card"><h3 class="ssa-card__title">Today and tomorrow</h3>${soon.length ? `<ul class="cal-list">${soon.map((e) => calItem(e)).join("")}</ul>` : '<p class="muted small">Nothing scheduled.</p>'}</section>
+      <section class="ssa-card"><h3 class="ssa-card__title">Up next <span class="muted small">· 4 weeks</span></h3>${upcoming.length ? `<ul class="cal-list">${upcoming.map((e) => calItem(e)).join("")}</ul>` : '<p class="muted small">Nothing in the next 4 weeks.</p>'}
+        <button class="ssa-btn ssa-btn--secondary ssa-btn--sm" data-action="plan">Build my study plan</button></section>
+      <section class="ssa-card"><div class="row-between"><h3 class="ssa-card__title" style="margin:0">${esc(selName)}</h3><button class="ssa-btn ssa-btn--secondary ssa-btn--sm" data-cal="add:${c.selected}">+ Add</button></div>
+        ${sel.length ? `<ul class="cal-list">${sel.map((e) => calItem(e)).join("")}</ul>` : '<p class="muted small">Nothing on this day.</p>'}</section>
+      <p class="muted small">${state.uploaded
+        ? "You added this course yourself, so it has no checked schedule. Add your own dates with + Add."
+        : "Course dates come from the syllabus and weekly schedule. The final exam date is set by the Registrar and isn't listed yet. Your items are green and stay on this computer."}</p>
+    </aside></div>
+    <dialog id="evDialog" class="add-dialog" aria-labelledby="evTitle"><form id="evForm" class="ssa-card add-form">
+      <h2 id="evTitle" class="ssa-card__title">Add to your calendar</h2>
+      <label class="field"><span>Title</span><input id="evName" class="ssa-input" maxlength="120" placeholder="Review RRSP rules" required></label>
+      <div class="field-row"><label class="field"><span>Date</span><input id="evDate" class="ssa-input" type="date" required></label>
+        <label class="field"><span>Time <span class="muted">(optional)</span></span><input id="evTime" class="ssa-input" type="time"></label></div>
+      <label class="field"><span>Type</span><select id="evKind" class="ssa-select">${Object.entries(MY_KINDS).map(([k, v]) => `<option value="${k}">${v}</option>`).join("")}</select></label>
+      <label class="field"><span>Note <span class="muted">(optional)</span></span><input id="evNote" class="ssa-input" maxlength="500" placeholder="Library, 3rd floor"></label>
+      <p id="evStatus" class="small status-err" role="status"></p>
+      <div class="row-between"><button type="button" id="evDelete" class="ssa-btn ssa-btn--danger ssa-btn--sm" hidden>Delete</button>
+        <span class="row-between" style="margin-left:auto"><button type="button" id="evCancel" class="ssa-btn ssa-btn--secondary">Cancel</button><button type="submit" class="ssa-btn ssa-btn--primary">Save</button></span></div>
+    </form></dialog>`;
+  wireCalendar();
+}
+
+function openEventDialog(item, dateIso) {
+  const dlg = $("#evDialog");
+  $("#evTitle").textContent = item ? "Edit your item" : "Add to your calendar";
+  $("#evName").value = item ? item.title : "";
+  $("#evDate").value = item ? item.date : dateIso || todayIso();
+  $("#evTime").value = item ? item.time || "" : "";
+  $("#evKind").value = item ? item.kind : "study";
+  $("#evNote").value = item ? item.note || "" : "";
+  $("#evStatus").textContent = "";
+  $("#evDelete").hidden = !item;
+  dlg.dataset.id = item ? item.id : "";
+  delete $("#evDelete").dataset.armed; $("#evDelete").textContent = "Delete";
+  dlg.showModal();
+  $("#evName").focus();
+}
+
+function wireCalendar() {
+  const c = state.cal;
+  view.querySelectorAll("[data-cal]").forEach((el) => {
+    const go = (ev) => {
+      ev.stopPropagation();
+      const [act, arg] = el.dataset.cal.split(/:(.*)/s);
+      if (act === "mode") { c.mode = arg; route(); }
+      else if (act === "nav") { const n = Number(arg); c.month = n === 0 ? new Date(new Date().getFullYear(), new Date().getMonth(), 1) : new Date(c.month.getFullYear(), c.month.getMonth() + n, 1); if (n === 0) c.selected = todayIso(); route(); }
+      else if (act === "day") { c.selected = arg; route(); }
+      else if (act === "add") openEventDialog(null, arg);
+      else if (act === "edit") openEventDialog(state.calItems.find((e) => e.source === "mine" && e.id === arg));
+    };
+    el.addEventListener("click", go);
+    if (el.classList.contains("cal-day")) el.addEventListener("keydown", (ev) => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); go(ev); } });
+  });
+  $("#evCancel").addEventListener("click", () => $("#evDialog").close());
+  $("#evForm").addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    const id = $("#evDialog").dataset.id;
+    const body = { course_id: state.course, title: $("#evName").value, date: $("#evDate").value, time: $("#evTime").value, kind: $("#evKind").value, note: $("#evNote").value };
+    try {
+      await api(id ? `/api/events/${encodeURIComponent(id)}` : "/api/events", id ? { ...body, _method: "PUT" } : body);
+      c.selected = body.date; $("#evDialog").close(); route();
+    } catch (e) { $("#evStatus").textContent = e.message; }
+  });
+  $("#evDelete").addEventListener("click", async () => {
+    const b = $("#evDelete");
+    if (!b.dataset.armed) { b.dataset.armed = "1"; b.textContent = "Click again to delete"; return; }
+    try { await apiDelete(`/api/events/${encodeURIComponent($("#evDialog").dataset.id)}?${q(state.course)}`); $("#evDialog").close(); route(); }
+    catch (e) { $("#evStatus").textContent = e.message; }
+  });
 }
 
 async function gradesView() {
