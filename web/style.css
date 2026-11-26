@@ -194,3 +194,53 @@ a { color: var(--brand-text); font-weight: 700; }
 .deck-weeks .deck-group__head { display: grid; gap: 2px; }
 .deck-weeks .deck-grid { grid-template-columns: 1fr; }
 .deck-weeks .deck-card--now { border-width: 2px; }
+
+/* Tools tab: calculators and charts (web/tools.js) */
+.tool-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: var(--space-3); }
+.tool-card { display: grid; gap: var(--space-1); padding: var(--space-4); border: 1px solid var(--brand-line); border-radius: var(--radius-lg); background: var(--surface); color: var(--ink); text-decoration: none; font-weight: 400; transition: border-color .15s, transform .1s; }
+.tool-card:hover { border-color: var(--brand); transform: translateY(-1px); }
+.tool-card b { color: var(--brand-text); font: 700 16px/22px var(--font-sans); }
+.tool-card span { font-size: 13px; line-height: 19px; color: var(--ink-muted); }
+.tlabel { display: inline-block; margin: var(--space-2) 0 0; padding: 2px var(--space-3); border-radius: var(--radius-pill); background: var(--citrus-soft); color: var(--citrus-ink); }
+.view:has(.tool-layout) { max-width: 1280px; }
+.tool-layout { display: grid; grid-template-columns: minmax(260px, 340px) minmax(0, 1fr); gap: var(--space-6); align-items: start; }
+.tool-inputs { display: grid; gap: var(--space-3); position: sticky; top: var(--space-3); }
+.tool-inputs .ssa-card__title { margin: 0; }
+.tinput { display: flex; align-items: center; gap: var(--space-1); }
+.tinput .ssa-input { flex: 1; min-width: 0; }
+.tinput i { font-style: normal; font-weight: 700; color: var(--ink-muted); }
+.tdebts { display: grid; gap: var(--space-2); }
+.tdebts fieldset { display: grid; grid-template-columns: 1.4fr 1fr 1fr; gap: var(--space-2); margin: 0; padding: var(--space-2) var(--space-3) var(--space-3); border: 1px solid var(--line); border-radius: var(--radius-md); }
+.tdebts legend { font: 700 13px/18px var(--font-sans); padding: 0 var(--space-1); }
+.tdebts .field span { font-weight: 500; font-size: 12px; }
+.tool-out { min-width: 0; }
+.tstats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: var(--space-3); margin-bottom: var(--space-4); }
+.tstat { padding: var(--space-3) var(--space-4); border-radius: var(--radius-lg); background: var(--surface-sunken); display: grid; gap: var(--space-1); }
+.tstat span { font: 500 12px/16px var(--font-sans); color: var(--ink-muted); }
+.tstat b { font: 800 22px/1.15 var(--font-sans); color: var(--ink); overflow-wrap: anywhere; }
+.tstat--good { background: var(--success-soft); } .tstat--good b { color: var(--success-ink); }
+.tstat--bad { background: var(--danger-soft); } .tstat--bad b { color: var(--danger-ink); }
+.tbars { display: grid; gap: var(--space-2); margin: var(--space-3) 0; }
+.tbar { display: grid; grid-template-columns: minmax(120px, 1.1fr) 2fr auto; gap: var(--space-3); align-items: center; font-size: 13px; }
+.tbar__track { height: 14px; border-radius: var(--radius-pill); background: var(--surface-sunken); overflow: hidden; }
+.tbar__track i { display: block; height: 100%; border-radius: var(--radius-pill); }
+.tbar__value { font-variant-numeric: tabular-nums; text-align: right; }
+.tchart { margin: var(--space-3) 0; }
+.tchart svg { width: 100%; height: auto; display: block; }
+.tgrid { stroke: var(--line); stroke-width: 1; }
+.taxis { fill: var(--ink-muted); font: 500 12px var(--font-sans); }
+.tlegend { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); font-size: 13px; }
+.tlegend i { display: inline-block; width: 12px; height: 12px; border-radius: 50%; margin-right: 6px; vertical-align: -1px; }
+.ttable-wrap { overflow-x: auto; margin: var(--space-3) 0; }
+.ttable td, .ttable th { white-space: nowrap; }
+.ttable td:first-child { white-space: normal; }
+.tsub { margin: var(--space-4) 0 var(--space-2); font: 700 14px/20px var(--font-sans); }
+.tool-suggest { margin-top: var(--space-2); padding-top: var(--space-2); border-top: 1px dashed var(--line); }
+.try-it .tile { text-decoration: none; font-weight: 400; }
+@media (max-width: 900px) {
+  .tool-layout { grid-template-columns: 1fr; }
+  .tool-inputs { position: static; }
+  .tbar { grid-template-columns: 1fr auto; }
+  .tbar__track { grid-column: 1 / -1; grid-row: 2; }
+}
+@media (max-width: 600px) { .taxis { font-size: 20px; } }

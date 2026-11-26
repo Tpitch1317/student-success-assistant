@@ -162,3 +162,14 @@ def test_materials_include_week_sheet_and_unreadable(tmp_path):
     assert m["lec1.pptx"]["week"] == "2026-09-14" and m["lec2.pptx"]["week"] == "2026-09-21" and m["textbook.pptx"]["week"] is None
     assert m["lec2.pptx"]["sheet_ready"] is True and m["lec1.pptx"]["sheet_ready"] is False
     assert m["scan.pdf"]["readable"] is False and m["scan.pdf"]["slides"] == 0 and m["lec1.pptx"]["readable"] is True
+
+
+def test_tools_endpoint_empty_without_tools_file(client):
+    assert client.get("/api/tools", params={"course_id": "demo"}).json()["tools"] == []
+    assert client.get("/api/tools", params={"course_id": "nope"}).status_code == 404
+
+
+def test_real_app_serves_mos2277a_tools():
+    c = TestClient(create_app(model_factory=lambda: FakeModel()))
+    data = c.get("/api/tools", params={"course_id": "mos2277a"}).json()
+    assert len(data["tools"]) >= 19 and data["figures"]["rrsp_max"] == 33810

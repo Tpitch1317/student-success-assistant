@@ -1,0 +1,128 @@
+{
+  "label": "Learning tool using the course's 2026 figures, not personal financial advice.",
+  "note": "Every figure here was copied from a course slide and is checked against that slide by tests/test_tools.py.",
+  "figures": {
+    "federal_brackets": {"upTo": [58523, 117045, 181440, 258482, null], "rates": [0.15, 0.205, 0.26, 0.29, 0.33],
+      "cite": "[MOS2277_Chapter 4 - Taxes Fall 2026 - Full.pptx, slide 33]"},
+    "ontario_brackets": {"upTo": [53891, 107785, 150000, 220000, null], "rates": [0.0505, 0.0915, 0.1116, 0.1216, 0.1316],
+      "cite": "[MOS2277_Chapter 4 - Taxes Fall 2026 - Full.pptx, slide 35]"},
+    "rrsp_room_pct": 0.18, "rrsp_max": 33810, "tfsa_annual": 7000,
+    "cesg_rate": 0.20, "cesg_max_year": 500, "cesg_lifetime": 7200, "resp_lifetime": 50000,
+    "capital_gain_inclusion": 0.5,
+    "equity_return": 0.10, "inflation_tfsa": 0.02, "inflation_retirement": 0.025,
+    "emergency_months": [3, 24], "starter_emergency": 1000, "transport_max_pct": 0.15, "invest_min_pct": 0.10,
+    "cmhc_down": {"first": 500000, "low": 0.05, "high": 0.10},
+    "cmhc_premiums": [{"below": 0.10, "rate": 0.04}, {"below": 0.15, "rate": 0.031}, {"below": 0.20, "rate": 0.028}],
+    "mutual_fund_mer": 0.025, "credit_card_overspend": 0.20,
+    "credit_weights": [["Payment history", 35], ["Amount owed", 30], ["Length of credit history", 15], ["Type of credit", 10], ["Searching for new credit", 10]],
+    "car_depreciation": {"year1": [0.20, 0.30], "year2": 0.15, "used_saving": 0.35, "avg_new": 66000},
+    "life_income_multiple": [10, 12],
+    "term_costs": [["20-30", 76, 844, 10], ["30-40", 87, 1044, 10], ["40-50", 158, 1896, 10], ["50-60", 387, 4644, 10], ["60-65", 784, 9408, 5]],
+    "term_vs_whole": [[20, 30, 360], [30, 40, 355], [40, 50, 330], [50, 60, 265], [60, 65, 0]],
+    "withdrawal_rates": {"legacy": 0.04, "safe_max": [0.05, 0.06], "range": [0.03, 0.04]}
+  },
+  "groups": ["Budgeting and net worth", "Taxes and registered accounts", "Housing", "Debt and cars", "Investing", "Insurance and retirement"],
+  "tools": [
+    {"id": "budget", "group": 0, "title": "Budget builder", "blurb": "Fill your budget in the instructor's priority order and see if transportation stays under 15% and investing reaches 10%.",
+     "decks": ["Chapter 3 - Fall 2026 Lecture"], "checks": [
+       {"text": "15% on Transportation", "cite": "[MOS2277_Chapter 3 - Fall 2026 Lecture.pptx, slide 61]"},
+       {"text": "Debt/Emergency Fund/Investing", "cite": "[MOS2277_Chapter 3 - Fall 2026 Lecture.pptx, slide 56]"},
+       {"text": "20% of our budget on housing", "cite": "[MOS2277_Chapter 3 - Fall 2026 Lecture.pptx, slide 62]"},
+       {"text": "only saving 10% of your income", "cite": "[MOS2277_Chapter 3 - Fall 2026 Lecture.pptx, slide 63]"}]},
+    {"id": "emergency", "group": 0, "title": "Emergency fund", "blurb": "Answer the three risk questions to pick between 3 and 24 months of spending.",
+     "decks": ["Chapter 3 - Fall 2026 Lecture"], "checks": [
+       {"text": "3 – 24 Months of Spending", "cite": "[MOS2277_Chapter 3 - Fall 2026 Lecture.pptx, slide 24]"},
+       {"text": "Starter Emergency Fund ($1,000)", "cite": "[MOS2277_Chapter 3 - Fall 2026 Lecture.pptx, slide 24]"},
+       {"text": "How risky is your job?", "cite": "[MOS2277_Chapter 3 - Fall 2026 Lecture.pptx, slide 35]"}]},
+    {"id": "networth", "group": 0, "title": "Net worth", "blurb": "Build a personal balance sheet. It starts with Rhea Kennedy's from the textbook.",
+     "decks": ["Chapter 3"], "checks": [
+       {"text": "Total Assets $9000", "cite": "[MOS2277_Chapter 3.pptx, slide 25]"},
+       {"text": "Total Liabilities $2000 Net Worth $7000", "cite": "[MOS2277_Chapter 3.pptx, slide 26]"}]},
+    {"id": "pizza", "group": 0, "title": "Don't cut your investing", "blurb": "What $250 a month of 'pizza money' grows to if you keep investing instead of cutting it.",
+     "decks": ["Chapter 3 - Fall 2026 Lecture"], "checks": [
+       {"text": "short” by $250/month", "cite": "[MOS2277_Chapter 3 - Fall 2026 Lecture.pptx, slide 74]"},
+       {"text": "Over the next 40 years, at a 10%", "cite": "[MOS2277_Chapter 3 - Fall 2026 Lecture.pptx, slide 75]"}]},
+    {"id": "tax", "group": 1, "title": "Income tax", "blurb": "Federal and Ontario tax bracket by bracket, with your marginal and average rate.",
+     "decks": ["Chapter 4 - Taxes Fall 2026 - Full", "Chapter 4 - Taxes Fall 2026 - OWL", "Chapter 4"], "checks": [
+       {"text": "$58,523 15% $58,524 $117,045 20.5% $117,046 $181,440 26% $181,441 258,482 29% 258,483 Unlimited 33%", "cite": "[MOS2277_Chapter 4 - Taxes Fall 2026 - Full.pptx, slide 33]"},
+       {"text": "Total Tax $24,143", "cite": "[MOS2277_Chapter 4 - Taxes Fall 2026 - Full.pptx, slide 34]"},
+       {"text": "$53,891 5.05% $53,892 $107,785 9.15%", "cite": "[MOS2277_Chapter 4 - Taxes Fall 2026 - Full.pptx, slide 35]"},
+       {"text": "Total Tax $ 10,131", "cite": "[MOS2277_Chapter 4 - Taxes Fall 2026 - Full.pptx, slide 36]"}]},
+    {"id": "rrsp", "group": 1, "title": "RRSP room and refund", "blurb": "Your contribution room (18% of last year's income, up to $33,810) and the tax a contribution saves.",
+     "decks": ["Chapter 4 - Taxes Fall 2026 - Full", "Chapter 4 - Taxes Fall 2026 - OWL", "Chapter 14"], "checks": [
+       {"text": "18% of prior year’s earned income to a maximum of $33,810", "cite": "[MOS2277_Chapter 4 - Taxes Fall 2026 - Full.pptx, slide 65]"},
+       {"text": "put $15,000 of it into your RRSP", "cite": "[MOS2277_Chapter 4 - Taxes Fall 2026 - Full.pptx, slide 63]"}]},
+    {"id": "rrsptfsa", "group": 1, "title": "RRSP or TFSA?", "blurb": "Same money, same return: compare what you keep, depending on your tax rate now and in retirement.",
+     "decks": ["Chapter 14", "Chapter 4 - Taxes Fall 2026 - Full", "Chapter 4 - Taxes Fall 2026 - OWL"], "checks": [
+       {"text": "Tax Deductible Contributions Yes No", "cite": "[MOS2277_Chapter 14.pptx, slide 75]"},
+       {"text": "Withdrawals Are Taxable Yes, considered earned income No", "cite": "[MOS2277_Chapter 14.pptx, slide 76]"}]},
+    {"id": "tfsa", "group": 1, "title": "TFSA growth", "blurb": "Invest $7,000 a year at 10% less 2% inflation and watch it compound, like the lecture table.",
+     "decks": ["Chapter 4 - Taxes Fall 2026 - Full", "Chapter 4 - Taxes Fall 2026 - OWL"], "checks": [
+       {"text": "$110,000", "cite": "[MOS2277_Chapter 4 - Taxes Fall 2026 - Full.pptx, slide 85]"},
+       {"text": "$3,424,000", "cite": "[MOS2277_Chapter 4 - Taxes Fall 2026 - Full.pptx, slide 85]"},
+       {"text": "10% less 2% annual inflation", "cite": "[MOS2277_Chapter 4 - Taxes Fall 2026 - Full.pptx, slide 85]"}]},
+    {"id": "resp", "group": 1, "title": "RESP and the CESG", "blurb": "How much grant the government adds: 20% of contributions, up to $500 a year and $7,200 per child.",
+     "decks": ["Chapter 4 - Taxes Fall 2026 - Full", "Chapter 4 - Taxes Fall 2026 - OWL"], "checks": [
+       {"text": "match 20% of the yearly contributions to a maximum of $500/year", "cite": "[MOS2277_Chapter 4 - Taxes Fall 2026 - Full.pptx, slide 54]"},
+       {"text": "lifetime maximum CESG is $7,200/child", "cite": "[MOS2277_Chapter 4 - Taxes Fall 2026 - Full.pptx, slide 54]"},
+       {"text": "maximum of $50,000 lifetime", "cite": "[MOS2277_Chapter 4 - Taxes Fall 2026 - Full.pptx, slide 54]"}]},
+    {"id": "capgain", "group": 1, "title": "Capital gains", "blurb": "Proceeds less adjusted cost base less costs to sell, then 50% is taxable. Starts with the TD shares example.",
+     "decks": ["Chapter 4 - Taxes Fall 2026 - Full", "Chapter 4 - Taxes Fall 2026 - OWL"], "checks": [
+       {"text": "Capital Gain $1,332.52 Taxable Capital Gain $666.26", "cite": "[MOS2277_Chapter 4 - Taxes Fall 2026 - Full.pptx, slide 25]"},
+       {"text": "X 50% Taxable Capital Gain", "cite": "[MOS2277_Chapter 4 - Taxes Fall 2026 - Full.pptx, slide 22]"}]},
+    {"id": "mortgage", "group": 2, "title": "Mortgage and amortization", "blurb": "Monthly payment and total interest for each amortization period, with Canadian semi-annual compounding.",
+     "decks": ["Chapter 7 Financial Realities of Home Ownership - Fall 2026", "Chapter 7 Buying a House - Fall 2026", "Chapter 7"], "checks": [
+       {"text": "25 years $2,908 $372,409", "cite": "[MOS2277_Chapter 7 Financial Realities of Home Ownership - Fall 2026.pptx, slide 56]"},
+       {"text": "30 years $2,668 $460,645", "cite": "[MOS2277_Chapter 7 Financial Realities of Home Ownership - Fall 2026.pptx, slide 56]"}]},
+    {"id": "frequency", "group": 2, "title": "Payment frequency", "blurb": "Why accelerated bi-weekly payments cut years off a mortgage.",
+     "decks": ["Chapter 7 Financial Realities of Home Ownership - Fall 2026", "Chapter 7 Buying a House - Fall 2026"], "checks": [
+       {"text": "Accelerated Bi-Weekly 21.5 years $310,238", "cite": "[MOS2277_Chapter 7 Financial Realities of Home Ownership - Fall 2026.pptx, slide 59]"},
+       {"text": "Semi-Monthly 25 years $370,640", "cite": "[MOS2277_Chapter 7 Financial Realities of Home Ownership - Fall 2026.pptx, slide 59]"}]},
+    {"id": "cmhc", "group": 2, "title": "Down payment and CMHC insurance", "blurb": "Minimum down payment and the mortgage default insurance you add, using the $650,000 house example.",
+     "decks": ["Chapter 7 Financial Realities of Home Ownership - Fall 2026", "Chapter 7 Buying a House - Fall 2026"], "checks": [
+       {"text": "$40,000 $65,000 $97,500 $130,000 Mortgage Insurance Required $24,400 $18,135 $15,470", "cite": "[MOS2277_Chapter 7 Financial Realities of Home Ownership - Fall 2026.pptx, slide 23]"}]},
+    {"id": "debt", "group": 3, "title": "Debt snowball or avalanche", "blurb": "Pay off Doug's debts (or yours) smallest-first or highest-rate-first and compare time and interest.",
+     "decks": ["Chapter 6 - Fall 2026", "Chapter 6"], "checks": [
+       {"text": "OSAP $40,000 8.75 years 6.5% $500/mo VISA $ 4,000 2.7 years 18% $160/mo", "cite": "[MOS2277_Chapter 6 - Fall 2026.pptx, slide 25]"},
+       {"text": "Line of Credit $ 2,500 5 years 5% $47/mo Car $12,500 6 years 0.9% $175/mo", "cite": "[MOS2277_Chapter 6 - Fall 2026.pptx, slide 25]"},
+       {"text": "add $47/month to the amount paid on the VISA", "cite": "[MOS2277_Chapter 6 - Fall 2026.pptx, slide 27]"}]},
+    {"id": "car", "group": 3, "title": "Cars and credit", "blurb": "What a new car loses in two years, the 15% transportation rule, and what makes up a credit score.",
+     "decks": ["Chapter 6 - Fall 2026", "Chapter 6", "Chapter 3 - Fall 2026 Lecture"], "checks": [
+       {"text": "lose between 20 – 30% of their value in the first year, and another 15%", "cite": "[MOS2277_Chapter 6 - Fall 2026.pptx, slide 74]"},
+       {"text": "$66,000 on average…that’s a $23,000 savings", "cite": "[MOS2277_Chapter 6 - Fall 2026.pptx, slide 74]"},
+       {"text": "Payment History (35%)", "cite": "[MOS2277_Chapter 6 - Fall 2026.pptx, slide 52]"},
+       {"text": "Amount Owed (30%)", "cite": "[MOS2277_Chapter 6 - Fall 2026.pptx, slide 52]"},
+       {"text": "spend 20% more when we use plastic", "cite": "[MOS2277_Chapter 6 - Fall 2026.pptx, slide 38]"}]},
+    {"id": "fees", "group": 4, "title": "Do fees matter?", "blurb": "A 60/40 portfolio earns 8.6% before fees. See what a 2% fee does over decades.",
+     "decks": ["Investing Fundamentals Part II - Fall 2026", "Chapter 13", "Chapter 10 - Investing Fundamentals Fall 2026 (OWL)"], "checks": [
+       {"text": "60% Stocks 10% 6% 40% Bonds 6.5% 2.6% Total 8.6% Fees (2.0%) Realized 6.6%", "cite": "[MOS2277_Investing Fundamentals Part II - Fall 2026.pptx, slide 144]"},
+       {"text": "M E R of about 2.5%", "cite": "[MOS2277_Chapter 13.pptx, slide 22]"}]},
+    {"id": "early", "group": 4, "title": "Start early", "blurb": "Ben invests $16,000 from 19 to 26; Arthur invests $78,000 from 27 to 65. Plus Alex and Salma's RRSP story.",
+     "decks": ["Chapter 10 - Investing Fundamentals Fall 2026 (OWL)", "Chapter 14"], "checks": [
+       {"text": "Ben starts investing $2,000/year from the age of 19 and stops at age 26", "cite": "[MOS2277_Chapter 10 - Investing Fundamentals Fall 2026 (OWL).pptx, slide 30]"},
+       {"text": "Arthur invests $2,000/year from the age of 27 and stops at age 65", "cite": "[MOS2277_Chapter 10 - Investing Fundamentals Fall 2026 (OWL).pptx, slide 31]"},
+       {"text": "Alex had more than $460000", "cite": "[MOS2277_Chapter 14.pptx, slide 65]"},
+       {"text": "Salma had just under $360000", "cite": "[MOS2277_Chapter 14.pptx, slide 65]"}]},
+    {"id": "bond", "group": 4, "title": "Bonds and dividend yield", "blurb": "Why a 5% bond sells below $1,000 when the market wants 6%, and how to read a dividend yield.",
+     "decks": ["Investing Fundamentals Part II - Fall 2026", "Chapter 12"], "checks": [
+       {"text": "pay you 5% interest per year for 10 years", "cite": "[MOS2277_Investing Fundamentals Part II - Fall 2026.pptx, slide 60]"},
+       {"text": "goes up to 6%", "cite": "[MOS2277_Investing Fundamentals Part II - Fall 2026.pptx, slide 61]"},
+       {"text": "$1.02/$82.74 = 1.23% (or 4.92% per year", "cite": "[MOS2277_Investing Fundamentals Part II - Fall 2026.pptx, slide 41]"},
+       {"text": "inversely related", "cite": "[MOS2277_Chapter 12.pptx, slide 32]"}]},
+    {"id": "life", "group": 5, "title": "Life insurance", "blurb": "How much coverage (10 to 12 times income), what term costs, and buying term and investing the difference.",
+     "decks": ["Chapter 9 -  Fall 2026", "Chapter 9"], "checks": [
+       {"text": "usually 10-12 times your income", "cite": "[MOS2277_Chapter 9 -  Fall 2026.pptx, slide 64]"},
+       {"text": "20 - 30 $76 $844 10 $8,440", "cite": "[MOS2277_Chapter 9 -  Fall 2026.pptx, slide 49]"},
+       {"text": "Total $131,320", "cite": "[MOS2277_Chapter 9 -  Fall 2026.pptx, slide 49]"},
+       {"text": "20 - 30 $360 $72,525 $2,038,000", "cite": "[MOS2277_Chapter 9 -  Fall 2026.pptx, slide 56]"},
+       {"text": "Total $3,176,600", "cite": "[MOS2277_Chapter 9 -  Fall 2026.pptx, slide 56]"}]},
+    {"id": "retire", "group": 5, "title": "Retirement number", "blurb": "The 7-step plan from Part V: monthly spending to the total you need and what to invest each month.",
+     "decks": ["Investing Fundamentals Part V - Fall 2026"], "checks": [
+       {"text": "Set a goal for how much you want to spend every month (after tax)", "cite": "[MOS2277_Investing Fundamentals Part V - Fall 2026.pptx, slide 13]"},
+       {"text": "Pre-tax income = $12,000 (1 - 26%)", "cite": "[MOS2277_Investing Fundamentals Part V - Fall 2026.pptx, slide 19]"},
+       {"text": "To be Funded From RRSP/TFSA $13,300", "cite": "[MOS2277_Investing Fundamentals Part V - Fall 2026.pptx, slide 20]"},
+       {"text": "FV = $18,793/month", "cite": "[MOS2277_Investing Fundamentals Part V - Fall 2026.pptx, slide 23]"},
+       {"text": "Total Needed = $5,750,000", "cite": "[MOS2277_Investing Fundamentals Part V - Fall 2026.pptx, slide 29]"},
+       {"text": "4% - is likely the most you can take out IF you don’t want to leave a financial legacy", "cite": "[MOS2277_Investing Fundamentals Part V - Fall 2026.pptx, slide 27]"}]}
+  ]
+}

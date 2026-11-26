@@ -110,7 +110,11 @@ async function ask(text) {
   say("student", render(text));
   await run("Thinking", async (pending) => {
     const r = await api("/api/chat", { course_id: state.course, message: text, history: state.history });
-    reply(pending, r);
+    const el = reply(pending, r);
+    if (r.kind === "answer" && typeof toolsForText === "function") {
+      const tools = await toolsForText(text);
+      if (tools.length) el.insertAdjacentHTML("beforeend", `<div class="tool-suggest small">Try it yourself: ${tools.map((t) => `<a href="#tools/${t.id}">${esc(t.title)}</a>`).join(" · ")}</div>`);
+    }
     state.history.push({ role: "user", content: text }, { role: "assistant", content: r.text });
     state.history = state.history.slice(-6);
     refreshIfVisible();
@@ -213,6 +217,10 @@ async function sheetView(source, refresh = false) {
   }
   if (sheetSource() !== source) return;  // the student navigated away while it was building
   const qy = s.quality || {};
+  const deckTools = typeof toolsForDeck === "function" ? await toolsForDeck(source) : [];
+  if (sheetSource() !== source) return;
+  const tryIt = deckTools.length ? `<section class="ssa-card try-it"><h3 class="ssa-card__title">Try it</h3><p class="muted small">Calculators that use this deck's numbers.</p>
+    <div class="tiles">${deckTools.map((t) => `<a class="tile" href="#tools/${t.id}"><span class="tile__icon" aria-hidden="true">=</span><span><b>${esc(t.title)}</b><span>${esc(t.blurb)}</span></span></a>`).join("")}</div></section>` : "";
   const gaps = (qy.gaps || []).map(([a, b]) => (a === b ? `slide ${a}` : `slides ${a}–${b}`)).join(", ");
   const sections = s.sections.map((sec, i) => `<section class="ssa-card sheet-section">
       <div class="sheet-section__head"><span class="sheet-num">${i + 1}</span><h3>${esc(sec.title)}</h3>${sec.slides ? `<span class="ssa-badge ssa-badge--neutral">slides ${esc(sec.slides)}</span>` : ""}</div>
@@ -233,7 +241,7 @@ async function sheetView(source, refresh = false) {
       </div>
       ${gaps ? `<div class="notice small">Not in this sheet: ${esc(gaps)}. These are often title, discussion or activity slides; glance at them to be sure nothing is missing.</div>` : ""}
     </section>
-    <div class="sheet-layout"><div class="sheet-main">${sections}</div><div class="sheet-side">${numbers}${terms}</div></div>
+    <div class="sheet-layout"><div class="sheet-main">${sections}</div><div class="sheet-side">${tryIt}${numbers}${terms}</div></div>
     ${questions}`;
   $("#sheetRegen").addEventListener("click", () => sheetView(source, true));
   $("#sheetPrint").addEventListener("click", () => window.print());
@@ -250,9 +258,9 @@ document.addEventListener("click", (e) => {
 });
 
 // ---------- views ----------
-const views = { home: homeView, content: contentView, calendar: calendarView, grades: gradesView };
+const views = { home: homeView, content: contentView, tools: () => toolsView(), calendar: calendarView, grades: gradesView };
 const sheetSource = () => (location.hash.startsWith("#sheet/") ? decodeURIComponent(location.hash.slice(7)) : null);
-function currentTab() { return sheetSource() ? "content" : (location.hash.slice(1) in views) ? location.hash.slice(1) : "home"; }
+function currentTab() { return sheetSource() ? "content" : location.hash.startsWith("#tools/") ? "tools" : (location.hash.slice(1) in views) ? location.hash.slice(1) : "home"; }
 
 async function route() {
   const tab = currentTab();

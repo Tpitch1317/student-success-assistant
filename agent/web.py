@@ -4,6 +4,7 @@ Run: python -m uvicorn agent.web:app --port 8000
 """
 from __future__ import annotations
 
+import json
 import re
 from datetime import date
 from pathlib import Path
@@ -194,6 +195,14 @@ def create_app(model_factory: Callable[[], Model] = get_model, root: Path = COUR
     def course_info(course_id: str):
         c = load_course(check_course(course_id), root=app.state.root)
         return {"id": c.id, "name": c.name, "instructor": c.instructor, "uploaded": c.uploaded}
+
+    @app.get("/api/tools")
+    def tools(course_id: str):
+        """Learning tools (calculators) with figures checked against this course's slides; none for other courses."""
+        path = app.state.root / check_course(course_id) / "tools.json"
+        if not path.exists():
+            return {"tools": [], "groups": [], "figures": {}, "label": ""}
+        return json.loads(path.read_text())
 
     # ---- student-added courses (agent/uploads.py) ---------------------------------------
     @app.post("/api/courses", status_code=201)
