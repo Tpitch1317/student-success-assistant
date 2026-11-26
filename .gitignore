@@ -2,6 +2,8 @@
 .env
 courses/*/memory.db
 usage.jsonl
+# Courses students add from the portal hold their personal copies of course files
+courses/my-*/
 
 # Generated or local-only
 .venv/

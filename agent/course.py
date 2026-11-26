@@ -19,6 +19,7 @@ class Course:
     grading_rules: list[str] = field(default_factory=list)
     graded_keywords: list[str] = field(default_factory=list)
     referrals: list[str] = field(default_factory=list)
+    uploaded: bool = False  # added by a student from the portal (see agent/uploads.py)
 
 
 def load_course(course_id: str, root: Path = COURSES_ROOT) -> Course:
@@ -29,7 +30,7 @@ def load_course(course_id: str, root: Path = COURSES_ROOT) -> Course:
     return Course(
         id=data.get("id", course_id), name=data["name"], instructor=data.get("instructor", ""),
         grading_rules=data.get("grading_rules", []), graded_keywords=data.get("graded_keywords", []),
-        referrals=data.get("referrals", []),
+        referrals=data.get("referrals", []), uploaded=bool(data.get("uploaded", False)),
     )
 
 

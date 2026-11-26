@@ -9,7 +9,7 @@ from datetime import date
 from pathlib import Path
 from typing import Callable
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, File, HTTPException, UploadFile
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
@@ -21,6 +21,7 @@ from agent.ingest import COURSES_ROOT
 from agent.memory import Memory
 from agent.model import Message, Model, ModelError, get_model
 from agent.retrieve import WEAK_SCORE
+from agent.uploads import MAX_FILE_BYTES, NotEditable, UploadError, add_materials, create_course, delete_course
 
 WEB_DIR = Path(__file__).resolve().parent.parent / "web"
 MAX_CHARS = 4000
@@ -57,6 +58,12 @@ class CourseIn(BaseModel):
 class ConsentIn(BaseModel):
     course_id: str
     on: bool
+
+
+class NewCourseIn(BaseModel):
+    code: str
+    name: str
+    instructor: str = ""
 
 
 def _reply(r: AgentReply) -> dict:
@@ -136,7 +143,40 @@ def create_app(model_factory: Callable[[], Model] = get_model, root: Path = COUR
     @app.get("/api/course")
     def course_info(course_id: str):
         c = load_course(check_course(course_id), root=app.state.root)
-        return {"id": c.id, "name": c.name, "instructor": c.instructor}
+        return {"id": c.id, "name": c.name, "instructor": c.instructor, "uploaded": c.uploaded}
+
+    # ---- student-added courses (agent/uploads.py) ---------------------------------------
+    @app.post("/api/courses", status_code=201)
+    def new_course(body: NewCourseIn):
+        try:
+            c = create_course(app.state.root, body.code, body.name, body.instructor)
+        except UploadError as e:
+            raise HTTPException(409 if "already added" in str(e) else 400, str(e))
+        return {"id": c.id, "name": c.name}
+
+    @app.post("/api/courses/{course_id}/materials")
+    async def upload_materials(course_id: str, files: list[UploadFile] = File(...)):
+        check_course(course_id)
+        received = []
+        for f in files:
+            data = await f.read(MAX_FILE_BYTES + 1)  # one byte over the limit is enough to reject it
+            received.append((f.filename or "", data))
+        try:
+            result = add_materials(app.state.root, course_id, received)
+        except NotEditable as e:
+            raise HTTPException(403, str(e))
+        agents.pop(course_id, None)  # rebuild the agent so it searches the new files
+        return result
+
+    @app.delete("/api/courses/{course_id}")
+    def remove_course(course_id: str):
+        check_course(course_id)
+        try:
+            delete_course(app.state.root, course_id)
+        except NotEditable as e:
+            raise HTTPException(403, str(e))
+        agents.pop(course_id, None)
+        return {"ok": True}
 
     def static_agent(course_id: str) -> Agent:
         # Read-only views need no model, so they work even when the model is unavailable.

@@ -2,7 +2,7 @@ const $ = (s, el = document) => el.querySelector(s);
 const view = $("#view");
 const log = $("#log");
 const panel = $("#panel");
-const state = { course: null, history: [], deadlines: [], materials: null, consent: false };
+const state = { course: null, history: [], deadlines: [], materials: null, consent: false, uploaded: false };
 
 // ---------- utilities ----------
 const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -262,17 +262,100 @@ async function contentView() {
   const byNum = (a, b) => a.title.localeCompare(b.title, undefined, { numeric: true });
   const lectures = state.materials.filter((m) => !isText(m)).sort(byNum);
   const textbook = state.materials.filter(isText).sort(byNum);
-  const row = (m) => `<li class="ssa-row"><span class="ssa-row__main">${esc(m.title)} <span class="muted small">· ${m.slides} slides</span></span>
+  const unit = (m) => (/\.pptx$/i.test(m.source) ? "slide" : "section") + (m.slides === 1 ? "" : "s");
+  const row = (m) => `<li class="ssa-row"><span class="ssa-row__main">${esc(m.title)} <span class="muted small">· ${m.slides} ${unit(m)}</span></span>
     <button class="ssa-btn ssa-btn--secondary ssa-btn--sm" data-action="summarize" data-source="${esc(m.source)}" data-title="${esc(m.title)}">Summarize</button></li>`;
-  view.innerHTML = `<section class="ssa-card"><h2 class="ssa-card__title">Course content</h2>
-    <input class="ssa-input deck-filter" id="filter" placeholder="mortgage" aria-label="Filter materials">
-    <h3 class="group-title">Lectures and handouts</h3><ul class="ssa-list">${lectures.map(row).join("")}</ul>
-    <h3 class="group-title">Textbook slides (supplementary)</h3><ul class="ssa-list">${textbook.map(row).join("")}</ul></section>`;
-  $("#filter").addEventListener("input", (e) => {
+  const mine = state.uploaded ? `<div class="notice"><b>You added this course.</b> Its files stay on this computer.
+      <div class="row-between" style="justify-content:flex-start;margin-top:8px">
+        <label class="ssa-btn ssa-btn--primary ssa-btn--sm">Add files<input id="moreFiles" type="file" multiple hidden accept=".pptx,.pdf,.docx,.html,.htm,.txt,.md"></label>
+        <button class="ssa-btn ssa-btn--danger ssa-btn--sm" id="removeCourse">Remove this course</button>
+      </div><div id="uploadStatus" class="small" role="status"></div></div>` : "";
+  view.innerHTML = `${mine}<section class="ssa-card"><h2 class="ssa-card__title">Course content</h2>
+    ${state.materials.length ? `<input class="ssa-input deck-filter" id="filter" placeholder="${state.uploaded ? "search your files" : "mortgage"}" aria-label="Filter materials">` : ""}
+    ${lectures.length ? `<h3 class="group-title">${state.uploaded ? "Your files" : "Lectures and handouts"}</h3><ul class="ssa-list">${lectures.map(row).join("")}</ul>` : ""}
+    ${textbook.length ? `<h3 class="group-title">Textbook slides (supplementary)</h3><ul class="ssa-list">${textbook.map(row).join("")}</ul>` : ""}
+    ${state.materials.length ? "" : '<p class="muted">No files yet. Use <b>Add files</b> above to upload your slides, notes or course outline.</p>'}</section>`;
+  $("#filter")?.addEventListener("input", (e) => {
     const t = e.target.value.toLowerCase();
     view.querySelectorAll("li.ssa-row").forEach((li) => (li.hidden = !li.textContent.toLowerCase().includes(t)));
   });
+  if (!state.uploaded) return;
+  $("#moreFiles").addEventListener("change", async (e) => {
+    const out = $("#uploadStatus");
+    out.className = "small"; out.textContent = "Uploading and reading your files…";
+    try {
+      const r = await uploadFiles(state.course, e.target.files);
+      out.innerHTML = uploadSummary(r);
+      state.materials = null;
+      setTimeout(route, 2500);
+    } catch (err) { out.className = "small status-err"; out.textContent = err.message; }
+  });
+  $("#removeCourse").addEventListener("click", async () => {
+    const b = $("#removeCourse");
+    if (!b.dataset.armed) {
+      b.dataset.armed = "1"; b.textContent = "Click again to delete this course and its files";
+      setTimeout(() => { if (b.isConnected) { delete b.dataset.armed; b.textContent = "Remove this course"; } }, 4000);
+      return;
+    }
+    const r = await fetch(`/api/courses/${encodeURIComponent(state.course)}`, { method: "DELETE" });
+    if (!r.ok) { $("#uploadStatus").textContent = (await r.json().catch(() => ({}))).detail || "Couldn't remove the course."; return; }
+    history.replaceState(null, "", "#home");
+    await loadCourses();
+  });
 }
+
+// ---------- student-added courses ----------
+async function uploadFiles(courseId, fileList) {
+  const form = new FormData();
+  [...fileList].forEach((f) => form.append("files", f));
+  const r = await fetch(`/api/courses/${encodeURIComponent(courseId)}/materials`, { method: "POST", body: form });
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(data.detail || `Upload failed (${r.status}). Try again.`);
+  return data;
+}
+function uploadSummary(r) {
+  const items = [];
+  if (r.saved.length) items.push(`<li class="status-ok">Added ${r.saved.length} file${r.saved.length > 1 ? "s" : ""}: ${r.saved.map(esc).join(", ")}</li>`);
+  r.rejected.forEach((x) => items.push(`<li class="status-err">${esc(x.file)}: ${esc(x.reason)}</li>`));
+  r.unreadable.forEach((f) => items.push(`<li class="status-err">${esc(f)}: no readable text (a scanned PDF or image), so the assistant can't use it.</li>`));
+  items.push(`<li>The assistant can now search ${r.chunks} passage${r.chunks === 1 ? "" : "s"} from ${r.files} file${r.files === 1 ? "" : "s"}.</li>`);
+  return `<ul class="upload-result">${items.join("")}</ul>`;
+}
+
+const dlg = $("#addCourse");
+function showFiles(files) {
+  $("#fileList").textContent = files.length ? [...files].map((f) => f.name).join(", ") : "";
+}
+$("#addCourseBtn").addEventListener("click", () => {
+  $("#addForm").reset(); showFiles([]); $("#addStatus").textContent = ""; $("#addSubmit").disabled = false;
+  dlg.showModal(); $("#newCode").focus();
+});
+$("#addCancel").addEventListener("click", () => dlg.close());
+$("#newFiles").addEventListener("change", (e) => showFiles(e.target.files));
+const drop = $("#drop");
+["dragenter", "dragover"].forEach((t) => drop.addEventListener(t, (e) => { e.preventDefault(); drop.classList.add("over"); }));
+["dragleave", "drop"].forEach((t) => drop.addEventListener(t, () => drop.classList.remove("over")));
+drop.addEventListener("drop", (e) => { e.preventDefault(); $("#newFiles").files = e.dataTransfer.files; showFiles(e.dataTransfer.files); });
+
+$("#addForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const status = $("#addStatus"), submit = $("#addSubmit"), files = $("#newFiles").files;
+  if (!files.length) { status.className = "small status-err"; status.textContent = "Choose at least one file to upload."; return; }
+  submit.disabled = true; status.className = "small"; status.textContent = "Creating the course and reading your files…";
+  let created = null;
+  try {
+    created = await api("/api/courses", { code: $("#newCode").value, name: $("#newName").value, instructor: $("#newInstructor").value });
+    const r = await uploadFiles(created.id, files);
+    status.innerHTML = uploadSummary(r);
+    history.replaceState(null, "", "#content");  // pick the tab first so only one view renders
+    await loadCourses(created.id);
+    setTimeout(() => dlg.close(), r.rejected.length || r.unreadable.length ? 4000 : 1200);
+  } catch (err) {
+    status.className = "small status-err"; status.textContent = err.message;
+    if (created) await loadCourses(created.id);  // the course exists even if some files failed
+    submit.disabled = false;
+  }
+});
 
 async function calendarView() {
   const all = await api(`/api/deadlines?${q(state.course)}&all=true`);
@@ -281,7 +364,9 @@ async function calendarView() {
   view.innerHTML = `<section class="ssa-card"><div class="row-between"><h2 class="ssa-card__title" style="margin:0">Course calendar</h2>
     <button class="ssa-btn ssa-btn--primary ssa-btn--sm" data-action="plan">Build my study plan</button></div>
     ${Object.entries(byMonth).map(([m, ds]) => `<h3 class="group-title">${esc(m)}</h3><ul class="ssa-list">${ds.map(deadlineRow).join("")}</ul>`).join("") || '<p class="muted">No dates in the course schedule.</p>'}
-    <p class="muted small">From the course syllabus and weekly schedule. The final exam date is set by the Registrar and isn't listed yet.</p></section>`;
+    <p class="muted small">${state.uploaded
+      ? "You added this course yourself, so it has no checked schedule. Ask the assistant about dates in your course outline, and confirm them on OWL."
+      : "From the course syllabus and weekly schedule. The final exam date is set by the Registrar and isn't listed yet."}</p></section>`;
 }
 
 async function gradesView() {
@@ -328,17 +413,24 @@ async function switchCourse(id) {
   if (!id) return;
   const [info, dl] = await Promise.all([api(`/api/course?${q(id)}`), api(`/api/deadlines?${q(id)}&all=true`)]);
   state.deadlines = dl;
+  state.uploaded = !!info.uploaded;
   $("#courseName").textContent = info.name;
   $("#instructor").textContent = info.instructor ? `Instructor: ${info.instructor}` : "";
   say("bot", render("Hi! Ask me anything about this course and I'll answer from the slides, with sources. I can also build your study plan or a quick practice quiz. I never complete graded work."));
   route();
 }
 
-async function init() {
+async function loadCourses(selectId) {
   const list = await api("/api/courses");
   $("#course").innerHTML = list.map((c) => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join("");
+  const id = list.some((c) => c.id === selectId) ? selectId : list[0]?.id;
+  if (id) $("#course").value = id;
+  await switchCourse(id);
+}
+
+async function init() {
   $("#course").addEventListener("change", (e) => switchCourse(e.target.value));
   if (window.matchMedia("(max-width: 900px)").matches) closePanel();
-  await switchCourse(list[0]?.id);
+  await loadCourses();
 }
 init().catch((e) => { view.innerHTML = `<div class="ssa-card">${esc(e.message)}</div>`; });
