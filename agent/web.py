@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Callable
 
 from fastapi import FastAPI, File, HTTPException, UploadFile
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
@@ -21,6 +21,7 @@ from agent.deadlines import load_deadlines
 from agent.ingest import COURSES_ROOT
 from agent.memory import Memory
 from agent.model import Message, Model, ModelError, get_model, get_study_model
+from agent.slides import slide_detail, slide_image
 from agent.studysheet import SheetError, deck_chunks
 from agent.events import EventError, PersonalEvents
 from agent.retrieve import WEAK_SCORE
@@ -244,6 +245,36 @@ def create_app(model_factory: Callable[[], Model] = get_model, root: Path = COUR
     @app.get("/api/materials")
     def materials(course_id: str):
         return static_agent(check_course(course_id)).materials()
+
+    def material_path(course_id: str, source: str) -> Path | None:
+        # Only an exact file name from this course's materials folder (no paths), so nothing else on disk is reachable.
+        folder = app.state.root / course_id / "materials"
+        names = {p.name for p in folder.iterdir() if p.is_file()} if folder.exists() else set()
+        return folder / source if source in names else None
+
+    @app.get("/api/slide")
+    def slide(course_id: str, source: str, n: int):
+        agent = static_agent(check_course(course_id))
+        path = material_path(course_id, source)
+        if path is None and not deck_chunks(agent.chunks, source):
+            raise HTTPException(404, "That file isn't in this course's materials.")
+        try:
+            return {"source": source, **slide_detail(path, agent.chunks, source, n)}
+        except IndexError:
+            raise HTTPException(404, f"There's no slide {n} in that file.")
+
+    @app.get("/api/slide/image")
+    def slide_picture(course_id: str, source: str, n: int, i: int):
+        path = material_path(check_course(course_id), source)
+        if path is None or path.suffix.lower() != ".pptx":
+            raise HTTPException(404, "No picture there.")
+        try:
+            blob, kind = slide_image(path, n, i)
+        except IndexError:
+            raise HTTPException(404, "No picture there.")
+        if not kind.startswith("image/") or "svg" in kind:
+            raise HTTPException(415, "That picture type can't be shown.")
+        return Response(blob, media_type=kind, headers={"Cache-Control": "private, max-age=3600", "X-Content-Type-Options": "nosniff"})
 
     @app.get("/api/studysheet")
     def studysheet(course_id: str, source: str, refresh: bool = False):

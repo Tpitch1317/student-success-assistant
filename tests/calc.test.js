@@ -162,3 +162,38 @@ test("RRSP vs TFSA: same tax rate now and later gives the same result", () => {
   near(r.rrsp, r.tfsa, 0.01);
   assert.ok(C.rrspVsTfsa(10000, 0.4, 0.2, 0.06, 30).rrsp > C.rrspVsTfsa(10000, 0.4, 0.2, 0.06, 30).tfsa);
 });
+
+// ---- open-ended inputs: the same functions take a student's own numbers, rules and rows ----
+test("starting balances add to savings, TFSA and RESP growth", () => {
+  const base = C.monthlySavings(100, 0.06, 10), more = C.monthlySavings(100, 0.06, 10, [], 5000);
+  near(more.final - base.final, 5000 * Math.pow(1.06, 10), 0.01); assert.strictEqual(more.contributed, base.contributed + 5000);
+  near(C.tfsaGrowth(0, 0.10, 0.02, 5, 1000).final, 1000 * Math.pow(1.08, 5), 1e-6);
+  assert.strictEqual(C.resp(0, 3, 0, F, 1000).final, 1000);
+});
+
+test("mortgage: monthly compounding costs more than semi-annual; extra payments shorten it", () => {
+  const semi = C.mortgage(500000, 0.05, 25), monthly = C.mortgage(500000, 0.05, 25, 12, 12), extra = C.mortgage(500000, 0.05, 25, 12, 2, 500);
+  assert.ok(monthly.payment > semi.payment);
+  assert.ok(extra.years < 25 && extra.interestPaid < semi.interest);
+  assert.ok(C.frequencies(500000, 0.05, 25, 12)[0].interest > C.frequencies(500000, 0.05, 25)[0].interest);
+});
+
+test("brackets typed in any order, with a blank top, sort into a working tax table", () => {
+  const b = C.makeBrackets([{ upTo: null, rate: 0.33 }, { upTo: 58523, rate: 0.15 }, { upTo: 117045, rate: 0.205 }, { upTo: 258482, rate: 0.29 }, { upTo: 181440, rate: 0.26 }]);
+  assert.deepStrictEqual(b, { upTo: F.federal_brackets.upTo, rates: F.federal_brackets.rates });
+  assert.deepStrictEqual(C.makeBrackets([]), { upTo: [null], rates: [0] });
+  near(C.bracketTax(130000, C.makeBrackets([{ upTo: 50000, rate: 0.1 }, { upTo: null, rate: 0.2 }])).total, 5000 + 16000, 1e-9);
+});
+
+test("car values follow any list of yearly losses, repeating the last", () => {
+  const v = C.carValues(66000, [0.25, 0.15], 3);
+  near(v[1], 49500, 0.01); near(v[2], 42075, 0.01); near(v[3], 42075 * 0.85, 0.01);
+  assert.deepStrictEqual(C.carValues(100, [], 2), [100, 100, 100]);
+});
+
+test("CMHC premium tiers work in any order and with other rules", () => {
+  const F2 = { cmhc_down: F.cmhc_down, cmhc_premiums: [...F.cmhc_premiums].reverse() };
+  near(C.cmhc(650000, 40000, F2).premium, 24400, 0.5);
+  const F3 = { cmhc_down: { low: 0.1, first: 1e9, high: 0.1 }, cmhc_premiums: [] };
+  assert.strictEqual(C.cmhc(650000, 65000, F3).minDown, 65000); assert.strictEqual(C.cmhc(650000, 65000, F3).premium, 0);
+});

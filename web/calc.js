@@ -34,14 +34,14 @@
   }
 
   // Yearly contributions at the start of each year, real return = nominal - inflation (Ch4 slide 85)
-  function tfsaGrowth(annual, ret, inflation, years) {
-    const r = ret - inflation; let bal = 0; const series = [];
-    for (let y = 1; y <= years; y++) { bal = (bal + annual) * (1 + r); series.push({ year: y, balance: bal, contributed: annual * y }); }
-    return { final: bal, contributed: annual * years, series };
+  function tfsaGrowth(annual, ret, inflation, years, start = 0) {
+    const r = ret - inflation; let bal = start; const series = [];
+    for (let y = 1; y <= years; y++) { bal = (bal + annual) * (1 + r); series.push({ year: y, balance: bal, contributed: start + annual * y }); }
+    return { final: bal, contributed: start + annual * years, series };
   }
 
-  function resp(annual, years, ret, F) {
-    let grantTotal = 0, contribTotal = 0, bal = 0; const rows = [];
+  function resp(annual, years, ret, F, start = 0) {
+    let grantTotal = 0, contribTotal = 0, bal = start; const rows = [];
     for (let y = 1; y <= years; y++) {
       const c = Math.max(0, Math.min(annual, F.resp_lifetime - contribTotal));
       const grant = Math.min(c * F.cesg_rate, F.cesg_max_year, F.cesg_lifetime - grantTotal);
@@ -60,14 +60,15 @@
   }
 
   // Canadian mortgages compound semi-annually (matches Ch7 slide 56 to the dollar)
-  const periodRate = (rate, perYear) => Math.pow(1 + rate / 2, 2 / perYear) - 1;
-  function mortgage(principal, rate, years, perYear = 12) {
-    const r = periodRate(rate, perYear), n = years * perYear;
+  // (variable-rate mortgages usually compound monthly: pass comp = 12)
+  const periodRate = (rate, perYear, comp = 2) => Math.pow(1 + rate / comp, comp / perYear) - 1;
+  function mortgage(principal, rate, years, perYear = 12, comp = 2, extra = 0) {
+    const r = periodRate(rate, perYear, comp), n = Math.max(1, Math.round(years * perYear));
     const payment = r ? principal * r / (1 - Math.pow(1 + r, -n)) : principal / n;
-    return { payment, interest: payment * n - principal, total: payment * n, ...payoff(principal, rate, payment, perYear) };
+    return { payment, interest: payment * n - principal, total: payment * n, ...payoff(principal, rate, payment + extra, perYear, comp) };
   }
-  function payoff(principal, rate, payment, perYear) {
-    const r = periodRate(rate, perYear); let b = principal, n = 0, interest = 0; const balances = [principal];
+  function payoff(principal, rate, payment, perYear, comp = 2) {
+    const r = periodRate(rate, perYear, comp); let b = principal, n = 0, interest = 0; const balances = [principal];
     while (b > 0.005 && n < perYear * 100) {
       const i = b * r; interest += i; b = b + i - payment; n++;
       if (n % perYear === 0) balances.push(Math.max(0, b));
@@ -76,31 +77,31 @@
     if (n % perYear) balances.push(0);
     return { years: n / perYear, interestPaid: interest, balances };
   }
-  function frequencies(principal, rate, years) {
-    const m = mortgage(principal, rate, years).payment;
+  function frequencies(principal, rate, years, comp = 2) {
+    const m = mortgage(principal, rate, years, 12, comp).payment;
     const rows = [["monthly", "Monthly", m, 12], ["semimonthly", "Semi-monthly", m / 2, 24],
       ["biweekly", "Accelerated bi-weekly", m / 2, 26], ["weekly", "Accelerated weekly", m / 4, 52]];
-    return rows.map(([key, label, pay, k]) => { const p = payoff(principal, rate, pay, k); return { key, label, payment: pay, perYear: k, years: p.years, interest: p.interestPaid, balances: p.balances }; });
+    return rows.map(([key, label, pay, k]) => { const p = payoff(principal, rate, pay, k, comp); return { key, label, payment: pay, perYear: k, years: p.years, interest: p.interestPaid, balances: p.balances }; });
   }
 
   function cmhc(price, down, F) {
     const d = F.cmhc_down;
     const minDown = d.low * Math.min(price, d.first) + d.high * Math.max(0, price - d.first);
     const pct = price ? down / price : 0;
-    const tier = F.cmhc_premiums.find((t) => pct < t.below);
+    const tier = [...F.cmhc_premiums].sort((a, b) => a.below - b.below).find((t) => pct < t.below);
     const rate = tier ? tier.rate : 0, loan = Math.max(0, price - down);
     return { ok: down >= minDown - 0.005, minDown, pct, rate, loan, premium: loan * rate, mortgage: loan * (1 + rate) };
   }
 
   // Monthly deposits at month end, effective monthly rate; optional withdrawals after a given month
-  function monthlySavings(monthly, ret, years, withdrawals = []) {
-    const r = monthlyRate(ret); let b = 0; const series = [];
+  function monthlySavings(monthly, ret, years, withdrawals = [], start = 0) {
+    const r = monthlyRate(ret); let b = start; const series = [];
     for (let k = 1; k <= years * 12; k++) {
       b = b * (1 + r) + monthly;
       for (const w of withdrawals) if (w.month === k) b -= w.amount;
-      if (k % 12 === 0) series.push({ year: k / 12, balance: b, contributed: monthly * k - sum(withdrawals.filter((w) => w.month <= k).map((w) => w.amount)) });
+      if (k % 12 === 0) series.push({ year: k / 12, balance: b, contributed: start + monthly * k - sum(withdrawals.filter((w) => w.month <= k).map((w) => w.amount)) });
     }
-    return { final: b, contributed: monthly * years * 12, series };
+    return { final: b, contributed: start + monthly * years * 12, series };
   }
 
   function yearlyByAge(amount, ret, startAge, stopAge, endAge) {
@@ -185,6 +186,18 @@
   }
 
   const carValue = (price, y1, y2) => { const year1 = price * (1 - y1); return { year1, year2: year1 * (1 - y2) }; };
+  // Value at the end of each year; after the listed years, the last rate keeps applying
+  function carValues(price, rates, years) {
+    const out = [price]; let v = price;
+    for (let y = 1; y <= years; y++) { const r = rates.length ? rates[Math.min(y, rates.length) - 1] : 0; v *= 1 - r; out.push(v); }
+    return out;
+  }
+  // Brackets typed by a student: [{upTo, rate}] in any order; a blank top means "and up"
+  function makeBrackets(rows) {
+    const rs = rows.filter((r) => isFinite(r.rate)).sort((a, b) => (a.upTo == null ? Infinity : a.upTo) - (b.upTo == null ? Infinity : b.upTo));
+    if (!rs.length) return { upTo: [null], rates: [0] };
+    return { upTo: rs.map((r, i) => (i === rs.length - 1 ? null : r.upTo)), rates: rs.map((r) => r.rate) };
+  }
 
   function budgetCheck(b, F) {
     const inc = b.income || 0;
@@ -199,6 +212,6 @@
 
   const api = { bracketTax, combinedTax, rrspRoom, rrspRefund, rrspVsTfsa, tfsaGrowth, resp, capitalGain, mortgage, payoff, frequencies, cmhc,
     monthlySavings, yearlyByAge, benArthur, portfolio, growthCompare, bondPrice, dividendYield, termCost, termVsWhole, preTax, inflate, nestEgg,
-    retirement, debtOrder, debtPayoff, carValue, budgetCheck, emergencyMonths, monthlyRate };
+    retirement, debtOrder, debtPayoff, carValue, carValues, makeBrackets, budgetCheck, emergencyMonths, monthlyRate };
   if (typeof module !== "undefined" && module.exports) module.exports = api; else root.SSACalc = api;
 })(typeof window !== "undefined" ? window : globalThis);

@@ -196,7 +196,66 @@ async function quiz(topic) {
 
 // ---------- study sheet (a page in the main area, not a chat bubble) ----------
 const slideNo = (cite) => (String(cite).match(/(?:slide|page) (\d+)\]?$/) || [])[1] || "";
-const citeChip = (cite) => cite ? `<span class="sheet-cite" title="${esc(prettyCite(cite))}">${/page/.test(cite) ? "p." : "slide"} ${esc(slideNo(cite))}</span>` : "";
+const CITE_PARTS = /^\[(.+), (slide|page) (\d+)\]$/;
+// A citation badge that opens that slide in the slide viewer (plain text if it isn't a slide/page citation).
+function citeChip(cite) {
+  if (!cite) return "";
+  const m = String(cite).match(CITE_PARTS), label = `${/page/.test(cite) ? "p." : "slide"} ${esc(slideNo(cite))}`;
+  if (!m) return `<span class="sheet-cite" title="${esc(prettyCite(cite))}">${label}</span>`;
+  return `<button type="button" class="sheet-cite" data-slide-src="${esc(m[1])}" data-slide-n="${m[3]}" title="Open ${esc(prettyCite(cite))}" aria-label="Open ${esc(prettyCite(cite))}">${label}</button>`;
+}
+
+// ---------- slide viewer: opens the cited slide's text, tables, pictures and speaker notes ----------
+async function openSlide(source, n, returnFocus) {
+  let dlg = $("#slideDlg");
+  if (!dlg) {
+    document.body.insertAdjacentHTML("beforeend", `<dialog id="slideDlg" class="slide-dialog" aria-labelledby="slideDlgTitle"><div class="ssa-card slide-card" id="slideBody"></div></dialog>`);
+    dlg = $("#slideDlg");
+    dlg.addEventListener("click", (e) => { if (e.target === dlg) dlg.close(); });
+    dlg.addEventListener("keydown", (e) => {
+      if (e.key === "ArrowLeft" && dlg.dataset.n > 1) openSlide(dlg.dataset.src, +dlg.dataset.n - 1);
+      if (e.key === "ArrowRight" && +dlg.dataset.n < +dlg.dataset.total) openSlide(dlg.dataset.src, +dlg.dataset.n + 1);
+    });
+    dlg.addEventListener("close", () => { const r = dlg._return; if (r && r.isConnected) setTimeout(() => r.focus(), 0); });
+  }
+  if (returnFocus) dlg._return = returnFocus;
+  dlg.dataset.src = source; dlg.dataset.n = n;
+  const deck = (state.materials || []).find((x) => x.source === source);
+  const name = deck ? deck.title : prettyCite(`[${source}, slide 1]`).replace(/, slide 1$/, "");
+  const body = $("#slideBody");
+  body.innerHTML = `<p class="muted">Opening slide ${n}…</p>`;
+  if (!dlg.open) dlg.showModal();
+  let s;
+  try { s = await api(`/api/slide?${q(state.course)}&source=${encodeURIComponent(source)}&n=${n}`); }
+  catch (e) { body.innerHTML = `<p class="status-err">${esc(e.message)}</p><button class="ssa-btn ssa-btn--secondary ssa-btn--sm" data-close>Close</button>`; body.querySelector("[data-close]").addEventListener("click", () => dlg.close()); return; }
+  if (dlg.dataset.src !== source || +dlg.dataset.n !== n) return;  // a newer slide was asked for
+  dlg.dataset.total = s.total;
+  const unit = s.unit === "page" ? "Page" : "Slide";
+  const blocks = s.blocks.map((b) => b.type === "table"
+    ? `<div class="ttable-wrap"><table class="ssa-table slide-table"><tbody>${b.rows.map((r, i) => `<tr>${r.map((c) => (i ? `<td>${esc(c)}</td>` : `<th>${esc(c)}</th>`)).join("")}</tr>`).join("")}</tbody></table></div>`
+    : (b.lines.length > 1 ? `<ul>${b.lines.map((l) => `<li>${esc(l)}</li>`).join("")}</ul>` : `<p>${esc(b.lines[0])}</p>`)).join("");
+  const pics = Array.from({ length: s.images }, (_, i) => `<img src="/api/slide/image?${q(state.course)}&source=${encodeURIComponent(source)}&n=${n}&i=${i}" alt="Picture ${i + 1} from ${unit.toLowerCase()} ${n}" loading="lazy">`).join("");
+  body.innerHTML = `<div class="slide-top"><p class="eyebrow-sm">${esc(name)} · ${unit} ${n} of ${s.total}</p>
+      <button type="button" class="slide-x" data-close aria-label="Close">×</button></div>
+    <h3 id="slideDlgTitle" class="slide-heading" tabindex="-1">${esc(s.heading || `${unit} ${n}`)}</h3>
+    <div class="slide-content">${blocks || (pics ? "" : '<p class="muted">This slide has no text.</p>')}${pics ? `<div class="slide-pics">${pics}</div>` : ""}</div>
+    ${s.notes ? `<details class="slide-notes"><summary>Instructor's speaker notes</summary><p>${esc(s.notes).replace(/\n+/g, "</p><p>")}</p></details>` : ""}
+    <p class="muted small">The slide's text and pictures, taken from the course file. The layout and design aren't shown.</p>
+    <div class="slide-nav">
+      <button type="button" class="ssa-btn ssa-btn--secondary ssa-btn--sm" data-go="${n - 1}"${n <= 1 ? " disabled" : ""}>← ${unit} ${n - 1 || ""}</button>
+      <button type="button" class="ssa-btn ssa-btn--primary ssa-btn--sm" data-close>Back to the study sheet</button>
+      <button type="button" class="ssa-btn ssa-btn--secondary ssa-btn--sm" data-go="${n + 1}"${n >= s.total ? " disabled" : ""}>${unit} ${n < s.total ? n + 1 : ""} →</button>
+    </div>`;
+  body.querySelectorAll("[data-close]").forEach((b) => b.addEventListener("click", () => dlg.close()));
+  body.querySelectorAll("[data-go]").forEach((b) => b.addEventListener("click", () => openSlide(source, +b.dataset.go)));
+  body.querySelector(".slide-heading").focus?.();
+}
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-slide-src]");
+  if (!b) return;
+  e.preventDefault();
+  openSlide(b.dataset.slideSrc, +b.dataset.slideN, b);
+});
 
 async function sheetView(source, refresh = false) {
   state.materials = state.materials || await api(`/api/materials?${q(state.course)}`);
@@ -222,13 +281,14 @@ async function sheetView(source, refresh = false) {
   const tryIt = deckTools.length ? `<section class="ssa-card try-it"><h3 class="ssa-card__title">Try it</h3><p class="muted small">Calculators that use this deck's numbers.</p>
     <div class="tiles">${deckTools.map((t) => `<a class="tile" href="#tools/${t.id}"><span class="tile__icon" aria-hidden="true">=</span><span><b>${esc(t.title)}</b><span>${esc(t.blurb)}</span></span></a>`).join("")}</div></section>` : "";
   const gaps = (qy.gaps || []).map(([a, b]) => (a === b ? `slide ${a}` : `slides ${a}–${b}`)).join(", ");
-  const sections = s.sections.map((sec, i) => `<section class="ssa-card sheet-section">
-      <div class="sheet-section__head"><span class="sheet-num">${i + 1}</span><h3>${esc(sec.title)}</h3>${sec.slides ? `<span class="ssa-badge ssa-badge--neutral">slides ${esc(sec.slides)}</span>` : ""}</div>
-      <ul class="sheet-points">${sec.points.map((p) => `<li>${esc(p.text)} ${citeChip(p.cite)}</li>`).join("")}</ul></section>`).join("");
-  const terms = s.terms.length ? `<section class="ssa-card"><h3 class="ssa-card__title">Key terms</h3><dl class="sheet-terms">${s.terms.map((t) =>
-      `<div><dt>${esc(t.term)} ${citeChip(t.cite)}</dt><dd>${esc(t.definition)}</dd></div>`).join("")}</dl></section>` : "";
-  const numbers = s.numbers.length ? `<section class="ssa-card"><h3 class="ssa-card__title">Numbers to remember</h3><ul class="sheet-numbers">${s.numbers.map((n) =>
-      `<li><span class="sheet-value${String(n.value).length > 22 ? " sheet-value--long" : ""}">${esc(n.value)}</span><span>${esc(n.meaning)} ${citeChip(n.cite)}</span></li>`).join("")}</ul></section>` : "";
+  const sections = s.sections.map((sec, i) => `<details class="ssa-card sheet-section sheet-fold">
+      <summary class="sheet-section__head"><span class="sheet-num">${i + 1}</span><span class="sheet-title"><h3>${esc(sec.title)}</h3><span class="sheet-meta">${sec.points.length} point${sec.points.length === 1 ? "" : "s"}${sec.slides ? ` · slides ${esc(sec.slides)}` : ""}</span></span><span class="sheet-chev" aria-hidden="true"></span></summary>
+      <ul class="sheet-points">${sec.points.map((p) => `<li>${esc(p.text)} ${citeChip(p.cite)}</li>`).join("")}</ul></details>`).join("");
+  const fold = (title, count, inner) => `<details class="ssa-card sheet-fold"><summary class="sheet-section__head"><span class="sheet-title"><h3>${title}</h3><span class="sheet-meta">${count} item${count === 1 ? "" : "s"}</span></span><span class="sheet-chev" aria-hidden="true"></span></summary>${inner}</details>`;
+  const terms = s.terms.length ? fold("Key terms", s.terms.length, `<dl class="sheet-terms">${s.terms.map((t) =>
+      `<div><dt>${esc(t.term)} ${citeChip(t.cite)}</dt><dd>${esc(t.definition)}</dd></div>`).join("")}</dl>`) : "";
+  const numbers = s.numbers.length ? fold("Numbers to remember", s.numbers.length, `<ul class="sheet-numbers">${s.numbers.map((n) =>
+      `<li><span class="sheet-value${String(n.value).length > 22 ? " sheet-value--long" : ""}">${esc(n.value)}</span><span>${esc(n.meaning)} ${citeChip(n.cite)}</span></li>`).join("")}</ul>`) : "";
   const questions = s.questions.length ? `<section class="ssa-card"><h3 class="ssa-card__title">Check yourself</h3>${s.questions.map((x, i) =>
       `<details class="sheet-q"><summary><b>${i + 1}.</b> ${esc(x.q)} <span class="sheet-show">Show answer</span></summary><p>${esc(x.a)} ${citeChip(x.cite)}</p></details>`).join("")}</section>` : "";
   view.innerHTML = `${back}<section class="sheet-head">
@@ -238,14 +298,23 @@ async function sheetView(source, refresh = false) {
         <button class="ssa-btn ssa-btn--primary ssa-btn--sm" data-action="quiz" data-topic="${esc(title)}">Quiz me on this deck</button>
         <button class="ssa-btn ssa-btn--secondary ssa-btn--sm" id="sheetRegen">Regenerate</button>
         <button class="ssa-btn ssa-btn--secondary ssa-btn--sm" id="sheetPrint">Print</button>
+        <button class="ssa-btn ssa-btn--secondary ssa-btn--sm" id="sheetFold" aria-pressed="false">Open all sections</button>
       </div>
+      <p class="muted small">Tap a section to open it. Tap any slide badge to see that slide.</p>
       ${gaps ? `<div class="notice small">Not in this sheet: ${esc(gaps)}. These are often title, discussion or activity slides; glance at them to be sure nothing is missing.</div>` : ""}
     </section>
     <div class="sheet-layout"><div class="sheet-main">${sections}</div><div class="sheet-side">${tryIt}${numbers}${terms}</div></div>
     ${questions}`;
   $("#sheetRegen").addEventListener("click", () => sheetView(source, true));
   $("#sheetPrint").addEventListener("click", () => window.print());
+  const folds = () => [...document.querySelectorAll(".sheet-fold")];
+  const syncFold = () => { const all = folds().every((d) => d.open); $("#sheetFold").textContent = all ? "Close all sections" : "Open all sections"; $("#sheetFold").setAttribute("aria-pressed", String(all)); };
+  $("#sheetFold").addEventListener("click", () => { const open = !folds().every((d) => d.open); folds().forEach((d) => { d.open = open; }); syncFold(); });
+  folds().forEach((d) => d.addEventListener("toggle", syncFold));
 }
+// Printing a study sheet prints every section, open or not.
+window.addEventListener("beforeprint", () => document.querySelectorAll(".sheet-fold").forEach((d) => { d.dataset.wasOpen = d.open; d.open = true; }));
+window.addEventListener("afterprint", () => document.querySelectorAll(".sheet-fold").forEach((d) => { d.open = d.dataset.wasOpen === "true"; }));
 
 document.addEventListener("click", (e) => {
   const a = e.target.closest("[data-action]");

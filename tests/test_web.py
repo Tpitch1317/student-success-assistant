@@ -1,4 +1,5 @@
 import json
+from pathlib import Path
 from datetime import date
 
 import pytest
@@ -173,3 +174,29 @@ def test_real_app_serves_mos2277a_tools():
     c = TestClient(create_app(model_factory=lambda: FakeModel()))
     data = c.get("/api/tools", params={"course_id": "mos2277a"}).json()
     assert len(data["tools"]) >= 19 and data["figures"]["rrsp_max"] == 33810
+
+
+def _deck():
+    folder = Path(__file__).resolve().parent.parent / "courses" / "mos2277a" / "materials"
+    decks = sorted(p.name for p in folder.glob("*.pptx")) if folder.exists() else []
+    if not decks:
+        pytest.skip("no PowerPoint decks on this machine")
+    return decks[0]
+
+
+def test_slide_viewer_returns_one_slide_and_rejects_other_files():
+    from fastapi.testclient import TestClient
+    from agent.web import create_app
+
+    c = TestClient(create_app())
+    deck = _deck()
+    r = c.get("/api/slide", params={"course_id": "mos2277a", "source": deck, "n": 1})
+    assert r.status_code == 200
+    body = r.json()
+    assert body["n"] == 1 and body["total"] >= 1 and body["unit"] == "slide"
+    assert isinstance(body["blocks"], list)
+    assert c.get("/api/slide", params={"course_id": "mos2277a", "source": deck, "n": 9999}).status_code == 404
+    for bad in ("../course.yaml", "course.yaml", "/etc/passwd", "nope.pptx"):
+        assert c.get("/api/slide", params={"course_id": "mos2277a", "source": bad, "n": 1}).status_code == 404
+        assert c.get("/api/slide/image", params={"course_id": "mos2277a", "source": bad, "n": 1, "i": 0}).status_code == 404
+    assert c.get("/api/slide", params={"course_id": "nope", "source": deck, "n": 1}).status_code == 404

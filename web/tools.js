@@ -17,6 +17,7 @@ function bars(rows, fmt = money) {
     <b class="tbar__value">${fmt(r.value)}</b></div>`).join("")}</div>`;
 }
 function line(series, { x = "Year", fmt = money } = {}) {
+  series = series.filter((s) => s.points.length);
   const W = 640, H = 260, L = 72, B = 30, R = 12, Tp = 12;
   const pts = series.flatMap((s) => s.points);
   if (!pts.length) return "";
@@ -34,94 +35,136 @@ function line(series, { x = "Year", fmt = money } = {}) {
 const table = (head, rows) => `<div class="ttable-wrap"><table class="ssa-table ttable"><thead><tr>${head.map((h) => `<th>${esc(h)}</th>`).join("")}</tr></thead><tbody>${rows.map((r) => `<tr>${r.map((c) => `<td>${c}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
 const yesNo = (ok, good, bad) => `<span class="ssa-badge ${ok ? "ssa-badge--correct" : "ssa-badge--exam"}">${ok ? good : bad}</span>`;
 
-// ---------- the tools: inputs [key, label, default, options] and a compute function ----------
+// ---------- the tools ----------
+// Each input is [key, label, default, options]. The default may be a function of the course figures (F).
+// Options: pre/post (units), neg (allow negatives), blank (empty = no limit), choices, adv (goes under "Rules and assumptions"),
+// list: [[col, label, options], ...] makes an editable table; its default is an array of rows and `add` is a new row.
 const RISK = [["0", "Low"], ["1", "Medium"], ["2", "High"]];
+const total = (rows, col = "amount") => rows.reduce((a, r) => a + (r[col] || 0), 0);
+const nameOf = (r, i, word) => (r.name || "").trim() || `${word} ${i + 1}`;
+const pc = (x) => Math.round(x * 1e6) / 1e4;  // 0.205 -> 20.5 for a default shown in %
+const RET = { post: "%", neg: 1 };
+const KINDS = [["housing", "Housing"], ["transport", "Transportation"], ["needs", "Food, utilities, clothing"], ["debt", "Debt payments"],
+  ["emergency", "Emergency fund"], ["investing", "Investing"], ["life", "Wants and lifestyle"], ["other", "Other"]];
+const KIND_COLOR = { housing: 0, transport: 0, needs: 4, debt: 2, emergency: 2, investing: 2, life: 1, other: 4 };
+const bracketRows = (b) => b.rates.map((r, i) => [b.upTo[i] == null ? "" : b.upTo[i], pc(r)]);
+const BRACKET_COLS = [["upTo", "Income up to", { pre: "$", blank: 1 }], ["rate", "Rate", { post: "%" }]];
+const toBrackets = (rows) => C.makeBrackets(rows.map((r) => ({ upTo: r.upTo, rate: r.rate / 100 })));
+const COMP = [["2", "Twice a year (Canadian fixed rate)"], ["12", "Monthly (most variable rates)"]];
+
 const TOOLS = {
   budget: {
     keywords: ["budget", "15%", "transportation", "spending plan"],
-    inputs: [["income", "Take-home pay per month", 4000, { pre: "$" }], ["housing", "Basic accommodation", 1200, { pre: "$" }], ["transport", "Transportation (car, fuel, insurance, repairs)", 500, { pre: "$" }],
-      ["food", "Food, utilities, clothing", 700, { pre: "$" }], ["debt", "Debt payments", 300, { pre: "$" }], ["emergency", "Emergency fund", 200, { pre: "$" }],
-      ["investing", "Investing (RRSP/TFSA)", 400, { pre: "$" }], ["life", "Nice house, nice car, life", 500, { pre: "$" }]],
-    compute(v, F) {
-      const parts = [["Accommodation", v.housing], ["Transportation", v.transport], ["Food, utilities, clothing", v.food], ["Debt", v.debt], ["Emergency fund", v.emergency], ["Investing", v.investing], ["Life", v.life]];
-      const spent = parts.reduce((a, p) => a + p[1], 0), left = v.income - spent, chk = C.budgetCheck(v, F);
+    inputs: [
+      ["income", "Money coming in each month", [["Take-home pay", 4000]], { list: [["name", "Source", { text: 1 }], ["amount", "Per month", { pre: "$" }]], add: ["", 0] }],
+      ["items", "Spending and saving each month", [["Rent", 1200, "housing"], ["Car, fuel, insurance", 500, "transport"], ["Food, utilities, clothing", 700, "needs"], ["Debt payments", 300, "debt"],
+        ["Emergency fund", 200, "emergency"], ["RRSP / TFSA", 400, "investing"], ["Nice house, nice car, life", 500, "life"]],
+        { list: [["name", "Item", { text: 1 }], ["amount", "Per month", { pre: "$" }], ["kind", "Type", { choices: KINDS }]], add: ["", 0, "other"] }],
+      ["tmax", "Transportation should be at most", (F) => pc(F.transport_max_pct), { post: "% of income", adv: 1 }],
+      ["imin", "Investing should be at least", (F) => pc(F.invest_min_pct), { post: "% of income", adv: 1 }]],
+    compute(v) {
+      const income = total(v.income), spent = total(v.items), left = income - spent;
+      const by = (k) => total(v.items.filter((x) => x.kind === k));
+      const chk = C.budgetCheck({ income, transport: by("transport"), investing: by("investing") }, { transport_max_pct: v.tmax / 100, invest_min_pct: v.imin / 100 });
+      const share = (x) => (income ? pct(x / income, 0) : "0%");
       return {
-        stats: [stat("Left over each month", money(left), left < 0 ? "bad" : "good"), stat("Transportation", pct(chk.transportPct), chk.transportOk ? "good" : "bad"), stat("Investing", pct(chk.investPct), chk.investOk ? "good" : "bad")],
-        body: `<p>${yesNo(chk.transportOk, "Transportation at or under 15%", "Transportation over 15%")} ${yesNo(chk.investOk, "Investing at least 10%", "Investing under 10%")} ${left < 0 ? yesNo(false, "", "Spending more than you earn") : ""}</p>
-          ${bars(parts.map(([label, x], i) => ({ label: `${label} · ${v.income ? pct(x / v.income, 0) : "0%"}`, value: x, color: SERIES[i < 2 ? 0 : i < 3 ? 4 : i < 6 ? 2 : 1] })))}
-          <p class="muted small">Budget in this order: basic accommodation and transportation, then food, utilities and clothing, then debt, emergency fund and investing, and only then the nice house, nice car and life. The instructor spends 20% on housing and 10% on vehicles.</p>`,
+        stats: [stat("Coming in", money(income)), stat("Left over each month", money(left), left < 0 ? "bad" : "good"), stat("Transportation", pct(chk.transportPct), chk.transportOk ? "good" : "bad"), stat("Investing", pct(chk.investPct), chk.investOk ? "good" : "bad")],
+        body: `<p>${yesNo(chk.transportOk, `Transportation at or under ${v.tmax}%`, `Transportation over ${v.tmax}%`)} ${yesNo(chk.investOk, `Investing at least ${v.imin}%`, `Investing under ${v.imin}%`)} ${left < 0 ? yesNo(false, "", "Spending more than you earn") : ""}</p>
+          ${bars(v.items.map((x, i) => ({ label: `${nameOf(x, i, "Item")} · ${share(x.amount)}`, value: x.amount, color: SERIES[KIND_COLOR[x.kind] ?? 4] })))}
+          <h4 class="tsub">By type</h4>${bars(KINDS.map(([k, l]) => ({ label: `${l} · ${share(by(k))}`, value: by(k), color: SERIES[KIND_COLOR[k]] })).filter((r) => r.value))}
+          <p class="muted small">Add, rename or remove any line and pick its type; the checks use the type. The course's order: basic accommodation and transportation, then food, utilities and clothing, then debt, emergency fund and investing, and only then the nice house, nice car and life. The instructor spends 20% on housing and 10% on vehicles.</p>`,
       };
     },
   },
   emergency: {
     keywords: ["emergency fund", "rainy day", "months of spending"],
-    inputs: [["spend", "Monthly spending", 2500, { pre: "$" }], ["job", "How risky is your job?", "1", { choices: RISK }], ["rehire", "How hard to find a similar job?", "1", { choices: RISK }], ["vol", "How volatile is your income?", "0", { choices: RISK }]],
-    compute(v, F) {
-      const m = C.emergencyMonths(+v.job, +v.rehire, +v.vol, F.emergency_months);
+    inputs: [["spend", "Monthly spending", 2500, { pre: "$" }], ["method", "How to set the size", "q", { choices: [["q", "Answer the three questions"], ["own", "Choose my own number of months"]] }],
+      ["months", "My own number of months", 6, { post: "months" }],
+      ["job", "How risky is your job?", "1", { choices: RISK }], ["rehire", "How hard to find a similar job?", "1", { choices: RISK }], ["vol", "How volatile is your income?", "0", { choices: RISK }],
+      ["saved", "Already saved", 0, { pre: "$" }], ["save", "You can add each month", 300, { pre: "$" }],
+      ["lo", "Smallest fund", (F) => F.emergency_months[0], { post: "months", adv: 1 }], ["hi", "Largest fund", (F) => F.emergency_months[1], { post: "months", adv: 1 }],
+      ["starter", "Starter fund (first step after graduating)", (F) => F.starter_emergency, { pre: "$", adv: 1 }]],
+    compute(v) {
+      const lo = Math.min(v.lo, v.hi), hi = Math.max(v.lo, v.hi);
+      const m = v.method === "own" ? v.months : C.emergencyMonths(+v.job, +v.rehire, +v.vol, [lo, hi]);
+      const target = v.spend * m, need = Math.max(0, target - v.saved), toStarter = Math.max(0, v.starter - v.saved);
+      const time = (x) => (!x ? "done" : v.save ? `${Math.ceil(x / v.save)} months` : "never");
       return {
-        stats: [stat("Suggested months", `${m} months`), stat("Fully funded target", money(v.spend * m), "good"), stat("Start with", money(F.starter_emergency))],
-        body: bars([{ label: "Low end (3 months)", value: v.spend * 3 }, { label: `You (${m} months)`, value: v.spend * m, color: "var(--citrus)" }, { label: "High end (24 months)", value: v.spend * 24, color: "var(--ink-muted)" }]) +
-          `<p class="muted small">Step one after graduating is a $1,000 starter fund; the fully funded fund comes after paying off all debt except the mortgage. Where you land between 3 and 24 months depends on these three questions. This tool spreads them evenly; your own judgement matters more.</p>`,
+        stats: [stat(v.method === "own" ? "Your months" : "Suggested months", `${Math.round(m * 10) / 10} months`), stat("Fully funded target", money(target), "good"), stat("Still to save", money(need), need ? "bad" : "good"), stat("Time to get there", time(need))],
+        body: bars([{ label: `Smallest (${lo} months)`, value: v.spend * lo }, { label: `You (${Math.round(m * 10) / 10} months)`, value: target, color: "var(--citrus)" }, { label: `Largest (${hi} months)`, value: v.spend * hi, color: "var(--ink-muted)" }, { label: "Saved so far", value: v.saved, color: "var(--success)" }]) +
+          `<p class="muted small">${v.starter ? `Starter fund of ${money(v.starter)}: ${toStarter ? `${money(toStarter)} to go, about ${time(toStarter)}` : "reached"}. ` : ""}In the course, step one after graduating is a $1,000 starter fund; the fully funded fund (3 to 24 months of spending) comes after paying off all debt except the mortgage. Where you land depends on how risky your job is, how fast you could find a similar one and how volatile your income is. The questions spread you evenly across the range; choose your own number if your situation says otherwise.</p>`,
       };
     },
   },
   networth: {
     keywords: ["net worth", "balance sheet", "assets", "liabilities"],
-    inputs: [["cash", "Cash", 500, { pre: "$" }], ["chequing", "Chequing account", 3500, { pre: "$" }], ["savings", "Savings account", 0, { pre: "$" }], ["home", "Home", 0, { pre: "$" }], ["car", "Car", 1000, { pre: "$" }], ["furniture", "Furniture", 1000, { pre: "$" }],
-      ["stocks", "Investments (stocks, funds)", 3000, { pre: "$" }], ["card", "Credit card balance", 2000, { pre: "$" }], ["carloan", "Car loan", 0, { pre: "$" }], ["student", "Student loans", 0, { pre: "$" }], ["mortgage", "Mortgage", 0, { pre: "$" }]],
+    inputs: [
+      ["assets", "What you own", [["Cash", 500, "liquid"], ["Chequing account", 3500, "liquid"], ["Car", 1000, "household"], ["Furniture", 1000, "household"], ["Investments", 3000, "investment"]],
+        { list: [["name", "Asset", { text: 1 }], ["amount", "Value", { pre: "$" }], ["kind", "Type", { choices: [["liquid", "Liquid"], ["household", "Household"], ["investment", "Investment"]] }]], add: ["", 0, "liquid"] }],
+      ["debts", "What you owe", [["Credit card", 2000]], { list: [["name", "Liability", { text: 1 }], ["amount", "Balance", { pre: "$" }]], add: ["", 0] }]],
     compute(v) {
-      const liquid = v.cash + v.chequing + v.savings, house = v.home + v.car + v.furniture, inv = v.stocks;
-      const assets = liquid + house + inv, liab = v.card + v.carloan + v.student + v.mortgage, nw = assets - liab;
+      const by = (k) => total(v.assets.filter((a) => a.kind === k)), assets = total(v.assets), liab = total(v.debts), nw = assets - liab;
       return {
         stats: [stat("Total assets", money(assets)), stat("Total liabilities", money(liab)), stat("Net worth", money(nw), nw < 0 ? "bad" : "good")],
-        body: bars([{ label: "Liquid assets", value: liquid }, { label: "Household assets", value: house, color: "var(--ink-muted)" }, { label: "Investment assets", value: inv, color: "var(--success)" }, { label: "Liabilities", value: liab, color: "var(--danger)" }]) +
-          `<p class="muted small">The starting numbers are Rhea Kennedy's from the textbook: $9,000 of assets less a $2,000 credit card gives a $7,000 net worth. Swap in your own.</p>`,
+        body: bars([{ label: "Liquid assets", value: by("liquid") }, { label: "Household assets", value: by("household"), color: "var(--ink-muted)" }, { label: "Investment assets", value: by("investment"), color: "var(--success)" }, { label: "Liabilities", value: liab, color: "var(--danger)" }]) +
+          (v.debts.length ? `<h4 class="tsub">What you owe</h4>${bars(v.debts.map((d, i) => ({ label: nameOf(d, i, "Debt"), value: d.amount, color: "var(--danger)" })))}` : "") +
+          `<p class="muted small">The starting numbers are Rhea Kennedy's from the textbook: $9,000 of assets less a $2,000 credit card gives a $7,000 net worth. Add, rename or remove anything to make it yours.</p>`,
       };
     },
   },
   pizza: {
     keywords: ["cut investing", "pizza", "$250", "shortfall"],
-    inputs: [["monthly", "Amount you'd otherwise cut", 250, { pre: "$" }], ["years", "Years", 40], ["ret", "Annualized return", 10, { post: "%" }]],
+    inputs: [["monthly", "Amount you'd otherwise cut, per month", 250, { pre: "$" }], ["start", "Already invested", 0, { pre: "$" }], ["years", "Years", 40], ["ret", "Annualized return", 10, RET]],
     compute(v) {
-      const r = C.monthlySavings(v.monthly, v.ret / 100, v.years);
+      const r = C.monthlySavings(v.monthly, v.ret / 100, v.years, [], v.start);
       return {
         stats: [stat("You put in", money(r.contributed)), stat("It grows to", money(r.final), "good"), stat("Growth", money(r.final - r.contributed))],
-        body: line([{ name: "Balance", points: r.series.map((s) => [s.year, s.balance]) }, { name: "Money you put in", points: r.series.map((s) => [s.year, s.contributed]), color: "var(--ink-muted)", dash: 1 }]) +
-          `<p class="muted small">Short $250 a month? You can cut spending or raise income. Cutting your investing is the costly choice; a couple of nights delivering pizza is the lecture's alternative. The slide leaves the answer for class, so this shows the math.</p>`,
+        body: line([{ name: "Balance", points: [[0, v.start], ...r.series.map((s) => [s.year, s.balance])] }, { name: "Money you put in", points: [[0, v.start], ...r.series.map((s) => [s.year, s.contributed])], color: "var(--ink-muted)", dash: 1 }]) +
+          `<p class="muted small">Short each month? You can cut spending or raise income. Cutting your investing is the costly choice; a couple of nights delivering pizza is the lecture's alternative to cutting $250. The slide leaves the answer for class, so this shows the math.</p>`,
       };
     },
   },
   tax: {
     keywords: ["income tax", "tax bracket", "marginal tax", "average tax", "marginal rate", "average rate"],
-    inputs: [["income", "Taxable income", 130000, { pre: "$" }]],
-    compute(v, F) {
+    inputs: [["income", "Income", 130000, { pre: "$" }], ["deduct", "Deductions (RRSP, union dues, child care...)", 0, { pre: "$" }], ["credits", "Non-refundable credit amounts (basic personal amount, tuition...)", 0, { pre: "$" }],
+      ["fed", "Federal brackets", (F) => bracketRows(F.federal_brackets), { list: BRACKET_COLS, add: ["", 0], adv: 1 }],
+      ["provName", "Province or territory", "Ontario", { text: 1, adv: 1 }],
+      ["prov", "Provincial brackets", (F) => bracketRows(F.ontario_brackets), { list: BRACKET_COLS, add: ["", 0], adv: 1 }]],
+    compute(v) {
       // Like the slides, each bracket's tax is rounded down to the dollar before adding (gives $24,143 and $10,131 at $130,000).
       const whole = (t) => { t.parts.forEach((p) => { p.amount = Math.floor(p.amount); }); t.total = t.parts.reduce((x, p) => x + p.amount, 0); return t; };
-      const fed = whole(C.bracketTax(v.income, F.federal_brackets)), on = whole(C.bracketTax(v.income, F.ontario_brackets)), tot = fed.total + on.total;
+      const fb = toBrackets(v.fed), pb = toBrackets(v.prov), prov = (v.provName || "").trim() || "Provincial";
+      const taxable = Math.max(0, v.income - v.deduct);
+      const fed = whole(C.bracketTax(taxable, fb)), on = whole(C.bracketTax(taxable, pb));
+      const cf = Math.min(fed.total, v.credits * Math.min(...fb.rates)), cp = Math.min(on.total, v.credits * Math.min(...pb.rates));
+      const nf = fed.total - cf, np = on.total - cp, tot = nf + np;
       const rows = (t, name) => t.parts.filter((p) => p.taxed > 0).map((p) => [name, `${money(p.from)} to ${isFinite(p.to) ? money(p.to) : "and up"}`, pct(p.rate, 2), money(p.amount)]);
+      const credit = v.credits ? [["Federal", `Less credits: ${money(v.credits)} × ${pct(Math.min(...fb.rates), 2)}`, "", `(${money(cf)})`], [prov, `Less credits: ${money(v.credits)} × ${pct(Math.min(...pb.rates), 2)}`, "", `(${money(cp)})`]] : [];
       return {
-        stats: [stat("Federal tax", money(fed.total)), stat("Ontario tax", money(on.total)), stat("Marginal rate", pct(fed.marginal + on.marginal, 2), "bad"), stat("Average rate", pct(v.income ? tot / v.income : 0, 2), "good")],
-        body: table(["Level", "Bracket", "Rate", "Tax"], [...rows(fed, "Federal"), ...rows(on, "Ontario"), ["<b>Total</b>", "", "", `<b>${money(tot)}</b>`]]) +
-          `<p class="muted small">Marginal rate: what your next dollar is taxed. Average rate: total tax divided by income. Before credits: non-refundable credits are worth the base amount times the lowest rate (15% federal, 5.05% Ontario), which is why deductions are worth more than credits. At $130,000 the slides show $24,143 federal (18.57%) and $10,131 Ontario (7.79%).</p>`,
+        stats: [stat("Federal tax", money(nf)), stat(`${prov} tax`, money(np)), stat("Marginal rate", pct(fed.marginal + on.marginal, 2), "bad"), stat("Average rate", pct(v.income ? tot / v.income : 0, 2), "good")],
+        body: (v.deduct ? `<p class="small">Taxed on ${money(taxable)} after ${money(v.deduct)} of deductions.</p>` : "") +
+          table(["Level", "Bracket", "Rate", "Tax"], [...rows(fed, "Federal"), ...rows(on, prov), ...credit, ["<b>Total</b>", "", "", `<b>${money(tot)}</b>`]]) +
+          `<p class="muted small">Marginal rate: what your next dollar is taxed. Average rate: total tax divided by income. Deductions come off your income at your marginal rate; non-refundable credits are worth the credit amount times the lowest rate (15% federal, 5.05% Ontario), which is why deductions are worth more. At $130,000 with no deductions or credits the slides show $24,143 federal (18.57%) and $10,131 Ontario (7.79%). Edit the brackets under Rules and assumptions for another year or province.</p>`,
       };
     },
   },
   rrsp: {
     keywords: ["rrsp", "contribution room", "tax refund", "deduction"],
-    inputs: [["last", "Last year's earned income", 100000, { pre: "$" }], ["income", "This year's taxable income", 100000, { pre: "$" }], ["contrib", "RRSP contribution", 15000, { pre: "$" }]],
+    inputs: [["last", "Last year's earned income", 100000, { pre: "$" }], ["carry", "Unused room from past years", 0, { pre: "$" }], ["income", "This year's taxable income", 100000, { pre: "$" }], ["contrib", "RRSP contribution", 15000, { pre: "$" }],
+      ["roomPct", "New room each year", (F) => pc(F.rrsp_room_pct), { post: "% of earned income", adv: 1 }], ["roomMax", "Up to a maximum of", (F) => F.rrsp_max, { pre: "$", adv: 1 }]],
     compute(v, F) {
-      const room = C.rrspRoom(v.last, F), r = C.rrspRefund(v.income, v.contrib, F);
+      const fresh = C.rrspRoom(v.last, { rrsp_room_pct: v.roomPct / 100, rrsp_max: v.roomMax }), room = fresh + v.carry, r = C.rrspRefund(v.income, v.contrib, F);
       return {
-        stats: [stat("Your new room", money(room)), stat("Taxed on", money(r.taxableAfter)), stat("Tax saved", money(r.saved), "good"), stat("Saved per $1", money(v.contrib ? r.saved / v.contrib : 0, true))],
-        body: `${v.contrib > room ? `<p>${yesNo(false, "", `Over this year's new room by ${money(v.contrib - room)}`)} <span class="muted small">Unused room from past years carries forward, so you may still have space.</span></p>` : ""}` +
+        stats: [stat("Room available", money(room)), stat("Taxed on", money(r.taxableAfter)), stat("Tax saved", money(r.saved), "good"), stat("Saved per $1", money(v.contrib ? r.saved / v.contrib : 0, true))],
+        body: `${v.contrib > room ? `<p>${yesNo(false, "", `Over your room by ${money(v.contrib - room)}`)} <span class="muted small">Over-contributions above a $2,000 buffer are penalized.</span></p>` : ""}` +
           bars([{ label: "Tax without the RRSP", value: r.before, color: "var(--danger)" }, { label: "Tax with the RRSP", value: r.after }, { label: "Saved (your refund)", value: r.saved, color: "var(--success)" }]) +
-          `<p class="muted small">Room is 18% of last year's earned income, up to $33,810 for 2026, and unused room carries forward until 71. Every dollar you contribute is deducted, so with $100,000 of income and $15,000 in the RRSP you're taxed on $85,000, and since your employer withheld tax on the full $100,000 you get a refund. Federal and Ontario brackets, before credits.</p>`,
+          `<p class="muted small">New room is ${v.roomPct}% of last year's earned income, up to ${money(v.roomMax)} (the course's 2026 figures are 18% and $33,810), plus unused room carried forward until 71. Every dollar you contribute is deducted, so with $100,000 of income and $15,000 in the RRSP you're taxed on $85,000. Uses the course's federal and Ontario brackets, before credits.</p>`,
       };
     },
   },
   rrsptfsa: {
     keywords: ["rrsp or tfsa", "rrsp vs tfsa", "tfsa vs rrsp", "rrsp and tfsa", "difference between a tfsa and an rrsp"],
-    inputs: [["amount", "Money before tax", 10000, { pre: "$" }], ["now", "Your tax rate now", 30, { post: "%" }], ["later", "Your tax rate when you withdraw", 20, { post: "%" }], ["ret", "Annual return", 6, { post: "%" }], ["years", "Years invested", 30]],
+    inputs: [["amount", "Money before tax", 10000, { pre: "$" }], ["now", "Your tax rate now", 30, { post: "%" }], ["later", "Your tax rate when you withdraw", 20, { post: "%" }], ["ret", "Annual return", 6, RET], ["years", "Years invested", 30]],
     compute(v) {
       const r = C.rrspVsTfsa(v.amount, v.now / 100, v.later / 100, v.ret / 100, v.years), win = Math.abs(r.rrsp - r.tfsa) < 1 ? "Tie" : r.rrsp > r.tfsa ? "RRSP" : "TFSA";
       return {
@@ -134,61 +177,68 @@ const TOOLS = {
   },
   tfsa: {
     keywords: ["tfsa", "tax-free savings", "compound", "$7,000"],
-    inputs: [["annual", "Invest each year", 7000, { pre: "$" }], ["ret", "Return", 10, { post: "%" }], ["infl", "Less inflation", 2, { post: "%" }], ["years", "Years", 47]],
+    inputs: [["start", "Already in your TFSA", 0, { pre: "$" }], ["annual", "Invest each year", (F) => F.tfsa_annual, { pre: "$" }], ["ret", "Return", (F) => pc(F.equity_return), RET], ["infl", "Less inflation", (F) => pc(F.inflation_tfsa), RET], ["years", "Years", 47]],
     compute(v) {
-      const r = C.tfsaGrowth(v.annual, v.ret / 100, v.infl / 100, v.years);
-      const marks = [10, 20, 30, 40, 47, 60, 80].filter((y) => y <= v.years);
+      const r = C.tfsaGrowth(v.annual, v.ret / 100, v.infl / 100, Math.round(v.years), v.start), n = r.series.length;
+      const marks = [...new Set([1, 2, 3, 4, 5, 6].map((k) => Math.round(n * k / 6)).filter((y) => y >= 1))];
       return {
-        stats: [stat("You put in", money(r.contributed)), stat(`After ${v.years} years`, money(r.final), "good"), stat("Tax on the growth", "$0")],
-        body: line([{ name: "TFSA (today's dollars)", points: r.series.map((s) => [s.year, s.balance]) }, { name: "Money you put in", points: r.series.map((s) => [s.year, s.contributed]), color: "var(--ink-muted)", dash: 1 }]) +
+        stats: [stat("You put in", money(r.contributed)), stat(`After ${n} years`, money(r.final), "good"), stat("Tax on the growth", "$0")],
+        body: line([{ name: "TFSA (today's dollars)", points: [[0, v.start], ...r.series.map((s) => [s.year, s.balance])] }, { name: "Money you put in", points: [[0, v.start], ...r.series.map((s) => [s.year, s.contributed])], color: "var(--ink-muted)", dash: 1 }]) +
           (marks.length ? table(["Years", "Balance"], marks.map((y) => [y, money(r.series[y - 1].balance)])) : "") +
-          `<p class="muted small">The lecture's table: $7,000 a year, all equity, 10% long-term return less 2% inflation, from age 18. It reaches about $110,000 after 10 years and $3,424,000 by 65.</p>`,
+          `<p class="muted small">Contributions go in at the start of each year and grow at the return less inflation, so the balance is in today's dollars. The lecture's table: $7,000 a year, all equity, 10% long-term return less 2% inflation, from age 18. It reaches about $110,000 after 10 years and $3,424,000 by 65.</p>`,
       };
     },
   },
   resp: {
     keywords: ["resp", "cesg", "education savings", "grant"],
-    inputs: [["annual", "You contribute each year", 2500, { pre: "$" }], ["years", "Years", 17], ["ret", "Annual return", 5, { post: "%" }]],
-    compute(v, F) {
-      const r = C.resp(v.annual, v.years, v.ret / 100, F);
+    inputs: [["start", "Already in the RESP", 0, { pre: "$" }], ["annual", "You contribute each year", 2500, { pre: "$" }], ["years", "Years", 17], ["ret", "Annual return", 5, RET],
+      ["grantPct", "Grant rate", (F) => pc(F.cesg_rate), { post: "% of contributions", adv: 1 }], ["grantYear", "Grant limit per year", (F) => F.cesg_max_year, { pre: "$", adv: 1 }],
+      ["grantLife", "Grant limit per child, lifetime", (F) => F.cesg_lifetime, { pre: "$", adv: 1 }], ["contribLife", "Contribution limit per child, lifetime", (F) => F.resp_lifetime, { pre: "$", adv: 1 }]],
+    compute(v) {
+      const r = C.resp(v.annual, Math.round(v.years), v.ret / 100, { cesg_rate: v.grantPct / 100, cesg_max_year: v.grantYear, cesg_lifetime: v.grantLife, resp_lifetime: v.contribLife }, v.start);
+      const best = v.grantPct ? v.grantYear / (v.grantPct / 100) : 0;
       return {
         stats: [stat("You contribute", money(r.totalContrib)), stat("Free grant (CESG)", money(r.totalGrant), "good"), stat("RESP at the end", money(r.final))],
-        body: line([{ name: "RESP balance", points: r.rows.map((x) => [x.year, x.balance]) }, { name: "Grant so far", points: r.rows.map((x, i) => [x.year, r.rows.slice(0, i + 1).reduce((a, b) => a + b.grant, 0)]), color: "var(--success)" }]) +
-          `<p class="muted small">The government adds 20% of what you put in each year, up to $500 a year (that's what $2,500 earns) and $7,200 per child over a lifetime. You can contribute up to $50,000 per child.</p>`,
+        body: line([{ name: "RESP balance", points: [[0, v.start], ...r.rows.map((x) => [x.year, x.balance])] }, { name: "Grant so far", points: [[0, 0], ...r.rows.map((x, i) => [x.year, r.rows.slice(0, i + 1).reduce((a, b) => a + b.grant, 0)])], color: "var(--success)" }]) +
+          `<p class="muted small">The government adds ${v.grantPct}% of what you put in each year, up to ${money(v.grantYear)} a year${best ? ` (that's what ${money(best)} earns)` : ""} and ${money(v.grantLife)} per child over a lifetime. You can contribute up to ${money(v.contribLife)} per child. The course's figures: 20%, $500, $7,200 and $50,000.</p>`,
       };
     },
   },
   capgain: {
     keywords: ["capital gain", "adjusted cost base", "acb", "selling shares"],
-    inputs: [["s1", "Lot 1: shares bought", 100], ["c1", "Lot 1: total cost incl. commission", 6836.99, { pre: "$" }], ["s2", "Lot 2: shares bought", 100], ["c2", "Lot 2: total cost incl. commission", 6120.99, { pre: "$" }],
-      ["sold", "Shares sold", 150], ["price", "Sale price per share", 73.74, { pre: "$" }], ["costs", "Costs to sell", 9.99, { pre: "$" }], ["rate", "Your marginal tax rate", 30, { post: "%" }]],
-    compute(v, F) {
-      const r = C.capitalGain({ lots: [{ shares: v.s1, cost: v.c1 }, { shares: v.s2, cost: v.c2 }], sold: v.sold, price: v.price, costs: v.costs }, F);
+    inputs: [["lots", "Shares you bought", [[100, 6836.99], [100, 6120.99]], { list: [["shares", "Shares"], ["cost", "Total cost incl. commission", { pre: "$" }]], add: [0, 0] }],
+      ["sold", "Shares sold", 150], ["price", "Sale price per share", 73.74, { pre: "$" }], ["costs", "Costs to sell", 9.99, { pre: "$" }], ["rate", "Your marginal tax rate", 30, { post: "%" }],
+      ["incl", "Share of the gain that's taxable", (F) => pc(F.capital_gain_inclusion), { post: "%", adv: 1 }]],
+    compute(v) {
+      const owned = total(v.lots, "shares"), r = C.capitalGain({ lots: v.lots, sold: v.sold, price: v.price, costs: v.costs }, { capital_gain_inclusion: v.incl / 100 });
       return {
-        stats: [stat("Capital gain", money(r.gain, true), r.gain < 0 ? "bad" : "good"), stat("Taxable (50%)", money(r.taxable, true)), stat("Rough tax", money(Math.max(0, r.taxable) * v.rate / 100))],
-        body: table(["Step", "Amount"], [["Proceeds from sale", money(r.proceeds, true)], [`Less adjusted cost base (average ${money(r.avgCost, true)} a share × ${v.sold})`, `(${money(r.acb, true)})`], ["Less costs to sell", `(${money(v.costs, true)})`], ["<b>Capital gain (loss)</b>", `<b>${money(r.gain, true)}</b>`], ["× 50% = taxable capital gain", money(r.taxable, true)]]) +
-          `<p class="muted small">Starts with the lecture's TD example: two lots of 100 shares, 150 sold at $73.74, giving a $1,332.52 gain and $666.26 taxable. The cost base is the average cost of all shares you hold, commissions included.</p>`,
+        stats: [stat(r.gain < 0 ? "Capital loss" : "Capital gain", money(r.gain, true), r.gain < 0 ? "bad" : "good"), stat(`Taxable (${v.incl}%)`, money(r.taxable, true)), stat("Rough tax", money(Math.max(0, r.taxable) * v.rate / 100))],
+        body: (v.sold > owned ? `<p>${yesNo(false, "", `You only own ${owned} shares`)}</p>` : "") +
+          table(["Step", "Amount"], [["Proceeds from sale", money(r.proceeds, true)], [`Less adjusted cost base (average ${money(r.avgCost, true)} a share × ${v.sold})`, `(${money(r.acb, true)})`], ["Less costs to sell", `(${money(v.costs, true)})`], [`<b>Capital ${r.gain < 0 ? "loss" : "gain"}</b>`, `<b>${money(r.gain, true)}</b>`], [`× ${v.incl}% = taxable capital ${r.gain < 0 ? "loss" : "gain"}`, money(r.taxable, true)]]) +
+          `<p class="muted small">Add a row for every purchase. The cost base is the average cost of all shares you hold, commissions included. The lecture's TD example: two lots of 100 shares, 150 sold at $73.74, giving a $1,332.52 gain and $666.26 taxable. A capital loss can offset gains in the previous 3 years or any future year.</p>`,
       };
     },
   },
   mortgage: {
     keywords: ["mortgage", "amortization", "amortisation", "mortgage payment"],
-    inputs: [["p", "Mortgage amount", 500000, { pre: "$" }], ["rate", "Interest rate", 5, { post: "%" }], ["years", "Amortization", 25, { post: "yrs" }]],
+    inputs: [["p", "Mortgage amount", 500000, { pre: "$" }], ["rate", "Interest rate", 5, { post: "%" }], ["years", "Amortization", 25, { post: "yrs" }], ["extra", "Extra toward principal each month", 0, { pre: "$" }],
+      ["comp", "Interest compounds", "2", { choices: COMP, adv: 1 }]],
     compute(v) {
-      const m = C.mortgage(v.p, v.rate / 100, v.years);
+      const comp = +v.comp, years = Math.max(1, v.years), m = C.mortgage(v.p, v.rate / 100, years, 12, comp, v.extra), saved = m.interest - m.interestPaid;
+      const ams = [...new Set([30, 25, 20, 15, 10, 5, Math.round(years)])].filter((y) => y > 0).sort((a, b) => b - a);
       return {
-        stats: [stat("Monthly payment", money(m.payment)), stat("Total interest", money(m.interest), "bad"), stat("Total paid", money(m.total))],
+        stats: [stat("Monthly payment", money(m.payment + v.extra)), stat("Total interest", money(v.extra ? m.interestPaid : m.interest), "bad"), ...(v.extra ? [stat("Paid off in", yrs(m.years), "good"), stat("Interest saved by the extra", money(saved), "good")] : [stat("Total paid", money(m.total))])],
         body: line([{ name: "Balance owing", points: m.balances.map((b, i) => [i, b]) }]) +
-          table(["Amortization", "Monthly payment", "Total interest"], [30, 25, 20, 15, 10, 5].map((y) => { const x = C.mortgage(v.p, v.rate / 100, y); return [`${y} years`, money(x.payment), money(x.interest)]; })) +
-          `<p class="muted small">Canadian mortgages compound twice a year, which is why this matches the slide exactly: $500,000 at 5% costs $2,908 a month and $372,409 of interest over 25 years, but $460,645 over 30.</p>`,
+          table(["Amortization", "Monthly payment", "Total interest"], ams.map((y) => { const x = C.mortgage(v.p, v.rate / 100, y, 12, comp); return [`${y} years`, money(x.payment), money(x.interest)]; })) +
+          `<p class="muted small">Canadian fixed-rate mortgages compound twice a year, which is why this matches the slide exactly: $500,000 at 5% costs $2,908 a month and $372,409 of interest over 25 years, but $460,645 over 30. Any extra you pay goes straight to principal.</p>`,
       };
     },
   },
   frequency: {
     keywords: ["bi-weekly", "biweekly", "payment frequency", "accelerated"],
-    inputs: [["p", "Mortgage amount", 500000, { pre: "$" }], ["rate", "Interest rate", 5, { post: "%" }], ["years", "Original amortization", 25, { post: "yrs" }]],
+    inputs: [["p", "Mortgage amount", 500000, { pre: "$" }], ["rate", "Interest rate", 5, { post: "%" }], ["years", "Original amortization", 25, { post: "yrs" }], ["comp", "Interest compounds", "2", { choices: COMP, adv: 1 }]],
     compute(v) {
-      const f = C.frequencies(v.p, v.rate / 100, v.years), base = f[0].interest;
+      const f = C.frequencies(v.p, v.rate / 100, Math.max(1, v.years), +v.comp), base = f[0].interest;
       return {
         stats: [stat("Accelerated bi-weekly pays off in", yrs(f[2].years), "good"), stat("Interest saved vs monthly", money(base - f[2].interest), "good")],
         body: table(["Frequency", "Payment", "Paid off in", "Total interest"], f.map((x) => [x.label, money(x.payment), yrs(x.years), money(x.interest)])) +
@@ -199,46 +249,57 @@ const TOOLS = {
   },
   cmhc: {
     keywords: ["cmhc", "down payment", "mortgage insurance", "default insurance"],
-    inputs: [["price", "House price", 650000, { pre: "$" }], ["down", "Your down payment", 40000, { pre: "$" }]],
-    compute(v, F) {
+    inputs: [["price", "House price", 650000, { pre: "$" }], ["down", "Your down payment", 40000, { pre: "$" }],
+      ["low", "Minimum down on the first part", (F) => pc(F.cmhc_down.low), { post: "%", adv: 1 }], ["first", "First part is up to", (F) => F.cmhc_down.first, { pre: "$", adv: 1 }],
+      ["high", "Minimum down on the rest", (F) => pc(F.cmhc_down.high), { post: "%", adv: 1 }],
+      ["tiers", "Insurance premiums", (F) => F.cmhc_premiums.map((t) => [pc(t.below), pc(t.rate)]), { list: [["below", "Down payment under", { post: "%" }], ["rate", "Premium", { post: "%" }]], add: [0, 0], adv: 1 }]],
+    compute(v) {
+      const F = { cmhc_down: { low: v.low / 100, first: v.first, high: v.high / 100 }, cmhc_premiums: v.tiers.map((t) => ({ below: t.below / 100, rate: t.rate / 100 })) };
       const r = C.cmhc(v.price, v.down, F);
-      const opts = [["Minimum", r.minDown], ["10%", v.price * 0.1], ["15%", v.price * 0.15], ["20%", v.price * 0.2]].map(([l, d]) => { const x = C.cmhc(v.price, d, F); return [`${l} (${money(d)})`, pct(x.rate, 1), money(x.premium), money(d + x.premium)]; });
+      const cuts = [...new Set(v.tiers.map((t) => t.below))].filter((b) => b > 0).sort((a, b) => a - b);
+      const opts = [["Minimum", r.minDown], ...cuts.map((b) => [`${b}%`, v.price * b / 100])].map(([l, d]) => { const x = C.cmhc(v.price, d, F); return [`${l} (${money(d)})`, pct(x.rate, 2), money(x.premium), money(d + x.premium)]; });
       return {
         stats: [stat("Minimum down payment", money(r.minDown)), stat("Your down payment", pct(r.pct), r.ok ? "" : "bad"), stat("Insurance added", money(r.premium), r.premium ? "bad" : "good"), stat("Mortgage incl. insurance", money(r.mortgage))],
         body: (r.ok ? "" : `<p>${yesNo(false, "", "Below the minimum down payment")}</p>`) +
           table(["Down payment", "Premium rate", "Insurance", "Down + insurance"], opts) +
-          `<p class="muted small">Minimum down: 5% of the first $500,000 and 10% of the rest ($40,000 on a $650,000 house). Under 20% down, default insurance is added to the mortgage. The rates here (4.0%, 3.1%, 2.8%) are the ones behind the slide's $24,400, $18,135 and $15,470.</p>`,
+          `<p class="muted small">The course's rules: minimum down is 5% of the first $500,000 and 10% of the rest ($40,000 on a $650,000 house). Under 20% down, default insurance is added to the mortgage. The premium rates (4.0%, 3.1%, 2.8%) are the ones behind the slide's $24,400, $18,135 and $15,470. Change any of them under Rules and assumptions.</p>`,
       };
     },
   },
   debt: {
     keywords: ["snowball", "avalanche", "pay off debt", "debt repayment", "doug"],
     inputs: [
-      ...[["OSAP", 40000, 6.5, 500], ["VISA", 4000, 18, 160], ["Sister", 1000, 0, 50], ["Line of credit", 2500, 5, 47], ["Car", 12500, 0.9, 175]].flatMap(([n, b, r, p], i) =>
-        [[`b${i}`, `${n}: balance`, b, { pre: "$", row: n }], [`r${i}`, "rate", r, { post: "%", row: n }], [`p${i}`, "payment", p, { pre: "$", row: n }]]),
+      ["debts", "Your debts", [["OSAP", 40000, 6.5, 500], ["VISA", 4000, 18, 160], ["Sister", 1000, 0, 50], ["Line of credit", 2500, 5, 47], ["Car", 12500, 0.9, 175]],
+        { list: [["name", "Debt", { text: 1 }], ["balance", "Balance", { pre: "$" }], ["rate", "Rate", { post: "%" }], ["payment", "Payment", { pre: "$" }]], add: ["", 0, 0, 0] }],
       ["extra", "Extra you can add each month", 0, { pre: "$" }]],
-    names: ["OSAP", "VISA", "Sister", "Line of credit", "Car"],
     compute(v) {
-      const debts = this.names.map((name, i) => ({ name, balance: v[`b${i}`], rate: v[`r${i}`] / 100, payment: v[`p${i}`] }));
+      const debts = v.debts.map((d, i) => ({ name: nameOf(d, i, "Debt"), balance: d.balance, rate: d.rate / 100, payment: d.payment })).filter((d) => d.balance > 0);
+      if (!debts.length) return { stats: [stat("Debt-free", "now", "good")], body: `<p class="muted">Add a debt to compare the two methods.</p>` };
       const s = C.debtPayoff(debts, "snowball", v.extra), a = C.debtPayoff(debts, "avalanche", v.extra), n = C.debtPayoff(debts, "none", 0);
-      const when = (r, d) => (r.paidOff[d] ? yrs(r.paidOff[d] / 12) : "never");
+      const when = (r, d) => (r.paidOff[d] ? yrs(r.paidOff[d] / 12) : "never"), done = (r) => (r.stuck ? "never" : yrs(r.months / 12));
+      const stuck = debts.filter((d) => d.payment <= d.balance * d.rate / 12).map((d) => d.name);
       return {
-        stats: [stat("Snowball: debt-free in", yrs(s.months / 12)), stat("Avalanche: debt-free in", yrs(a.months / 12)), stat("Interest, snowball", money(s.interest)), stat("Interest, avalanche", money(a.interest), "good")],
-        body: table(["Debt", "Order: snowball", "Order: avalanche", "Paid off: snowball", "Paid off: avalanche", "No rollover"], this.names.map((d) => [d, s.order.indexOf(d) + 1, a.order.indexOf(d) + 1, when(s, d), when(a, d), when(n, d)])) +
+        stats: [stat("Snowball: debt-free in", done(s)), stat("Avalanche: debt-free in", done(a)), stat("Interest, snowball", money(s.interest)), stat("Interest, avalanche", money(a.interest), "good")],
+        body: (stuck.length ? `<p>${yesNo(false, "", `Payment doesn't cover the interest: ${stuck.join(", ")}`)}</p>` : "") +
+          table(["Debt", "Order: snowball", "Order: avalanche", "Paid off: snowball", "Paid off: avalanche", "No rollover"], debts.map((d) => [esc(d.name), s.order.indexOf(d.name) + 1, a.order.indexOf(d.name) + 1, when(s, d.name), when(a, d.name), when(n, d.name)])) +
           line([{ name: "Snowball", points: s.series.map((b, i) => [i / 12, b]) }, { name: "Avalanche", points: a.series.map((b, i) => [i / 12, b]), color: "var(--citrus)" }, { name: "Minimums only", points: n.series.map((b, i) => [i / 12, b]), color: "var(--ink-muted)", dash: 1 }]) +
-          `<p class="muted small">Snowball: smallest balance first, for quick wins. Avalanche: highest interest rate first, which costs the least interest. In both, when a debt is gone its payment rolls onto the next one; that's what pays the VISA off about 30% faster in the lecture. The slide leaves the sister's payment as "???", so it's set to $50 here.</p>`,
+          `<p class="muted small">Add, rename or remove debts; give each a different name. Snowball: smallest balance first, for quick wins. Avalanche: highest interest rate first, which costs the least interest. In both, when a debt is gone its payment rolls onto the next one; that's what pays Doug's VISA off about 30% faster in the lecture. The slide leaves the sister's payment as "???", so it starts at $50 here.</p>`,
       };
     },
   },
   car: {
     keywords: ["car", "depreciation", "credit score", "credit card", "buy used"],
-    inputs: [["price", "New car price", 66000, { pre: "$" }], ["y1", "Value lost in year 1", 25, { post: "%" }], ["y2", "Value lost in year 2", 15, { post: "%" }], ["pay", "Take-home pay per month", 4000, { pre: "$" }], ["costs", "All car costs per month (payment, fuel, insurance, repairs)", 900, { pre: "$" }]],
+    inputs: [["price", "New car price", 66000, { pre: "$" }], ["drop", "Value lost each year (the last rate repeats)", [[25], [15]], { list: [["rate", "Lost that year", { post: "%" }]], add: [15] }],
+      ["used", "Buying used: car's age", 2, { post: "yrs" }], ["years", "Years to chart", 6, { post: "yrs" }],
+      ["pay", "Take-home pay per month", 4000, { pre: "$" }], ["costs", "All car costs per month (payment, fuel, insurance, repairs)", 900, { pre: "$" }],
+      ["tmax", "Transportation should be at most", (F) => pc(F.transport_max_pct), { post: "% of income", adv: 1 }]],
     compute(v, F) {
-      const r = C.carValue(v.price, v.y1 / 100, v.y2 / 100), share = v.pay ? v.costs / v.pay : 0, ok = share <= F.transport_max_pct;
+      const n = Math.max(1, Math.round(Math.max(v.years, v.used))), vals = C.carValues(v.price, v.drop.map((d) => d.rate / 100), n);
+      const age = Math.min(Math.round(v.used), n), usedPrice = vals[age], share = v.pay ? v.costs / v.pay : 0, ok = share <= v.tmax / 100;
       return {
-        stats: [stat("Worth after 1 year", money(r.year1)), stat("Worth after 2 years", money(r.year2)), stat("Saved buying 2 years used", money(v.price - r.year2), "good"), stat("Car costs vs pay", pct(share), ok ? "good" : "bad")],
-        body: `<p>${yesNo(ok, "Within the 15% transportation rule", `Over the 15% rule by ${money(v.costs - v.pay * F.transport_max_pct)} a month`)}</p>` +
-          bars([{ label: "New price", value: v.price, color: "var(--ink-muted)" }, { label: "After 1 year", value: r.year1 }, { label: "After 2 years", value: r.year2, color: "var(--success)" }]) +
+        stats: [stat("Worth after 1 year", money(vals[1])), stat(`Worth after ${age} years`, money(usedPrice)), stat(`Saved buying ${age} years used`, `${money(v.price - usedPrice)} (${pct(v.price ? 1 - usedPrice / v.price : 0, 0)})`, "good"), stat("Car costs vs pay", pct(share), ok ? "good" : "bad")],
+        body: `<p>${yesNo(ok, `Within the ${v.tmax}% transportation rule`, `Over the ${v.tmax}% rule by ${money(v.costs - v.pay * v.tmax / 100)} a month`)}</p>` +
+          bars(vals.map((x, y) => ({ label: y ? `After ${y} year${y > 1 ? "s" : ""}` : "New price", value: x, color: y === 0 ? "var(--ink-muted)" : y === age ? "var(--success)" : undefined }))) +
           `<h4 class="tsub">What makes up a credit score</h4>` + bars(F.credit_weights.map(([l, w]) => ({ label: l, value: w })), (x) => x + "%") +
           `<p class="muted small">Cars lose 20 to 30% in year one and another 15% in year two, so a two-year-old car saves about 35% (about $23,000 on the average $66,000 new car). Never miss a payment, even by a day: payment history is 35% of your score. And people spend about 20% more paying with plastic than with cash.</p>`,
       };
@@ -246,69 +307,91 @@ const TOOLS = {
   },
   fees: {
     keywords: ["mer", "fees", "management expense", "mutual fund", "realized return"],
-    inputs: [["start", "Starting amount", 10000, { pre: "$" }], ["monthly", "Added each month", 500, { pre: "$" }], ["years", "Years", 40], ["stocks", "Stocks in the portfolio", 60, { post: "%" }],
-      ["rs", "Stock return", 10, { post: "%" }], ["rb", "Bond return", 6.5, { post: "%" }], ["fee", "Fees (MER)", 2, { post: "%" }]],
+    inputs: [["start", "Starting amount", 10000, { pre: "$" }], ["monthly", "Added each month", 500, { pre: "$" }], ["years", "Years", 40],
+      ["mix", "What you hold", [["Stocks", 60, 10], ["Bonds", 40, 6.5]], { list: [["name", "Holding", { text: 1 }], ["weight", "Share", { post: "%" }], ["ret", "Return", RET]], add: ["", 0, 5] }],
+      ["fee", "Fees (MER)", 2, { post: "%" }]],
     compute(v) {
-      const p = C.portfolio([[v.stocks / 100, v.rs / 100], [1 - v.stocks / 100, v.rb / 100]], v.fee / 100), g = C.growthCompare(v.start, v.monthly, p.gross, v.fee / 100, v.years);
+      const w = total(v.mix, "weight"), mix = v.mix.map((h) => [w ? h.weight / w : 0, h.ret / 100]);
+      const p = C.portfolio(mix, v.fee / 100), g = C.growthCompare(v.start, v.monthly, p.gross, v.fee / 100, Math.max(1, Math.round(v.years)));
       return {
         stats: [stat("Portfolio return", pct(p.gross, 2)), stat("After fees", pct(p.net, 2)), stat("Fees cost you", money(g.lost), "bad"), stat("Share of your money lost", pct(g.noFee ? g.lost / g.noFee : 0, 0), "bad")],
-        body: line([{ name: "No fee", points: g.series.map((s) => [s.year, s.noFee]) }, { name: `With ${v.fee}% fee`, points: g.series.map((s) => [s.year, s.withFee]), color: "var(--danger)" }]) +
-          `<p class="muted small">60% stocks at 10% and 40% bonds at 6.5% earn 8.6%; a 2% fee leaves 6.6%. Mutual funds charge about 2.5% on average. A small yearly percentage compounds into a large share of your money over decades.</p>`,
+        body: (v.mix.length && Math.abs(w - 100) > 0.01 ? `<p>${yesNo(false, "", `Your shares add up to ${Math.round(w * 100) / 100}%, so they're scaled to 100%`)}</p>` : "") +
+          line([{ name: "No fee", points: g.series.map((s) => [s.year, s.noFee]) }, { name: `With ${v.fee}% fee`, points: g.series.map((s) => [s.year, s.withFee]), color: "var(--danger)" }]) +
+          `<p class="muted small">Your return is each holding's return times its share. The lecture's example: 60% stocks at 10% and 40% bonds at 6.5% earn 8.6%; a 2% fee leaves 6.6%. Mutual funds charge about 2.5% on average. A small yearly percentage compounds into a large share of your money over decades.</p>`,
       };
     },
   },
   early: {
     keywords: ["start early", "ben", "arthur", "alex", "salma", "early investing", "time value"],
-    inputs: [["amount", "Invested each year (Ben and Arthur)", 2000, { pre: "$" }], ["ret", "Return (100% equity)", 10, { post: "%" }], ["monthly", "Monthly deposit (Alex and Salma)", 200, { pre: "$" }], ["ret2", "Their return", 6, { post: "%" }], ["wd", "Salma's withdrawal at 32", 15000, { pre: "$" }]],
+    inputs: [
+      ["people", "Investors (deposit at the start of each year)", [["Ben", 2000, 19, 26], ["Arthur", 2000, 27, 65]],
+        { list: [["name", "Name", { text: 1 }], ["amount", "Per year", { pre: "$" }], ["from", "From age"], ["to", "To age"]], add: ["", 2000, 25, 65] }],
+      ["end", "Compare at age", 65], ["ret", "Return (100% equity)", 10, RET],
+      ["monthly", "Monthly deposit (Alex and Salma)", 200, { pre: "$" }], ["ret2", "Their return", 6, RET], ["from2", "They start at age", 22], ["to2", "Until age", 65],
+      ["wds", "Salma's withdrawals", [[32, 15000]], { list: [["age", "At age"], ["amount", "Amount", { pre: "$" }]], add: [40, 5000] }]],
     compute(v) {
-      const r = C.benArthur(v.amount, v.ret / 100), years = 43;
-      const alex = C.monthlySavings(v.monthly, v.ret2 / 100, years), salma = C.monthlySavings(v.monthly, v.ret2 / 100, years, [{ month: 120, amount: v.wd }]);
+      const end = Math.round(v.end), ppl = v.people.map((x, i) => ({ name: nameOf(x, i, "Investor"), from: Math.round(x.from), to: Math.min(Math.round(x.to), end), amount: x.amount }));
+      const res = ppl.map((x) => ({ ...x, r: C.yearlyByAge(x.amount, v.ret / 100, x.from, x.to, end) })).filter((x) => x.r.series.length);
+      const from2 = Math.round(v.from2), years = Math.max(1, Math.round(v.to2) - from2);
+      const wd = v.wds.filter((w) => w.age > from2 && w.age <= from2 + years).map((w) => ({ month: Math.round((w.age - from2) * 12), amount: w.amount }));
+      const alex = C.monthlySavings(v.monthly, v.ret2 / 100, years), salma = C.monthlySavings(v.monthly, v.ret2 / 100, years, wd);
+      const best = res.length ? res.reduce((a, b) => (b.r.final > a.r.final ? b : a)) : null;
       return {
-        stats: [stat(`Ben at 65 (put in ${money(r.ben.contributed)})`, money(r.ben.final), "good"), stat(`Arthur at 65 (put in ${money(r.arthur.contributed)})`, money(r.arthur.final)), stat("Alex at 65", money(alex.final)), stat("Salma at 65", money(salma.final), "bad")],
-        body: line([{ name: "Ben (19 to 26)", points: r.ben.series.map((s) => [s.age, s.balance]) }, { name: "Arthur (27 to 65)", points: r.arthur.series.map((s) => [s.age, s.balance]), color: "var(--citrus)" }], { x: "Age" }) +
-          line([{ name: "Alex", points: alex.series.map((s) => [22 + s.year, s.balance]) }, { name: "Salma", points: salma.series.map((s) => [22 + s.year, s.balance]), color: "var(--danger)" }], { x: "Age" }) +
-          `<p class="muted small">Ben invests $16,000 and stops; Arthur invests $78,000 starting eight years later. The slides ask who has more at 65; at the 10% long-term equity return, Ben does. Alex and Salma each save $200 a month from 22 at 6%; Salma's $15,000 car withdrawal at 32 costs her more than $100,000 by 65.</p>`,
+        stats: [...res.map((x) => stat(`${x.name} at ${end} (put in ${money(Math.max(0, x.r.contributed))})`, money(x.r.final), x === best && res.length > 1 ? "good" : "")), stat(`Alex at ${from2 + years}`, money(alex.final)), stat(`Salma at ${from2 + years}`, money(salma.final), wd.length ? "bad" : "")],
+        body: line(res.map((x, i) => ({ name: `${x.name} (${x.from} to ${x.to})`, points: x.r.series.map((s) => [s.age, s.balance]), color: SERIES[i % SERIES.length] })), { x: "Age" }) +
+          line([{ name: "Alex", points: alex.series.map((s) => [from2 + s.year, s.balance]) }, { name: "Salma", points: salma.series.map((s) => [from2 + s.year, s.balance]), color: "var(--danger)" }], { x: "Age" }) +
+          `<p class="muted small">Add as many investors as you like, each with their own ages. In the lecture, Ben invests $16,000 from 19 to 26 and stops; Arthur invests $78,000 from 27 to 65. At the 10% long-term equity return, Ben ends with more. Alex and Salma each save $200 a month from 22 at 6%; Salma's $15,000 car withdrawal at 32 costs her more than $100,000 by 65.</p>`,
       };
     },
   },
   bond: {
     keywords: ["bond", "coupon", "interest rate risk", "dividend yield"],
     inputs: [["face", "Bond face value", 1000, { pre: "$" }], ["coupon", "Coupon rate", 5, { post: "%" }], ["market", "Rate the market wants now", 6, { post: "%" }], ["years", "Years to maturity", 10],
+      ["freq", "Coupon paid", "1", { choices: [["1", "Once a year"], ["2", "Twice a year"], ["4", "Four times a year"], ["12", "Monthly"]] }],
       ["div", "Dividend per payment", 1.02, { pre: "$" }], ["price", "Share price", 82.74, { pre: "$" }], ["per", "Payments per year", 4]],
     compute(v) {
-      const price = C.bondPrice(v.face, v.coupon / 100, v.market / 100, v.years), y = C.dividendYield(v.div, v.price, v.per);
-      const curve = []; for (let m = 1; m <= 10; m += 0.5) curve.push([m, C.bondPrice(v.face, v.coupon / 100, m / 100, v.years)]);
+      const k = +v.freq, n = Math.max(1, v.years), price = C.bondPrice(v.face, v.coupon / 100, v.market / 100, n, k), y = v.price ? C.dividendYield(v.div, v.price, v.per) : { period: 0, annual: 0 };
+      const lo = Math.max(0.5, Math.floor(Math.min(v.coupon, v.market)) - 4), hi = Math.ceil(Math.max(v.coupon, v.market)) + 4;
+      const curve = []; for (let m = lo; m <= hi; m += 0.5) curve.push([m, C.bondPrice(v.face, v.coupon / 100, m / 100, n, k)]);
       return {
         stats: [stat("Your bond sells for", money(price, true), price < v.face - 0.005 ? "bad" : "good"), stat(price < v.face - 0.005 ? "Discount" : price > v.face + 0.005 ? "Premium" : "At par", money(Math.abs(v.face - price), true)), stat("Dividend yield per payment", pct(y.period, 2)), stat("Dividend yield per year", pct(y.annual, 2))],
         body: line([{ name: "Bond price", points: curve }], { x: "Market rate %", fmt: (x) => money(x, true) }) +
-          `<p class="muted small">You hold a $1,000 bond paying 5% for 10 years. If similar bonds now pay 6%, nobody pays $1,000 for yours; you sell below face value. Rates and bond prices move in opposite directions. Dividend yield is the dividend over today's price: TD's $1.02 quarterly over $82.74 is 1.23% a quarter, about 4.92% a year.</p>`,
+          `<p class="muted small">The lecture: you hold a $1,000 bond paying 5% for 10 years. If similar bonds now pay 6%, nobody pays $1,000 for yours; you sell below face value. Rates and bond prices move in opposite directions. Dividend yield is the dividend over today's price: TD's $1.02 quarterly over $82.74 is 1.23% a quarter, about 4.92% a year.</p>`,
       };
     },
   },
   life: {
     keywords: ["life insurance", "term insurance", "whole life", "term vs whole"],
-    inputs: [["income", "Your annual income", 80000, { pre: "$" }], ["ret", "Return on the invested difference", 10, { post: "%" }]],
-    compute(v, F) {
-      const [lo, hi] = F.life_income_multiple, tc = C.termCost(F.term_costs), tw = C.termVsWhole(F.term_vs_whole, v.ret / 100, 65);
+    inputs: [["income", "Your annual income", 80000, { pre: "$" }], ["lo", "Income method: low multiple", (F) => F.life_income_multiple[0], { post: "× income" }], ["hi", "Income method: high multiple", (F) => F.life_income_multiple[1], { post: "× income" }],
+      ["needs", "Budget method: what your family would need", [["Pay off the mortgage and debts", 300000], ["Children's education", 80000], ["Living costs while they adjust", 250000]],
+        { list: [["name", "Need", { text: 1 }], ["amount", "Amount", { pre: "$" }]], add: ["", 0] }],
+      ["have", "Budget method: what's already there", [["Savings and investments", 40000], ["Group insurance at work", 160000]], { list: [["name", "Resource", { text: 1 }], ["amount", "Amount", { pre: "$" }]], add: ["", 0] }],
+      ["ret", "Return on the invested difference", 10, RET], ["end", "Grow it until age", 65],
+      ["term", "Term premiums for $1M (the slide's quotes)", (F) => F.term_costs.map((r) => [...r]), { list: [["ages", "Ages", { text: 1 }], ["monthly", "Monthly", { pre: "$" }], ["annual", "Per year", { pre: "$" }], ["years", "Years"]], add: ["", 0, 0, 5], adv: 1 }],
+      ["diff", "Whole life minus term, per month", (F) => F.term_vs_whole.map((r) => [...r]), { list: [["from", "From age"], ["to", "To age"], ["diff", "Difference", { pre: "$" }]], add: [0, 0, 0], adv: 1 }]],
+    compute(v) {
+      const need = Math.max(0, total(v.needs) - total(v.have));
+      const tc = C.termCost(v.term.map((r) => [esc(r.ages), r.monthly, r.annual, r.years])), tw = C.termVsWhole(v.diff.map((r) => [r.from, r.to, r.diff]), v.ret / 100, Math.round(v.end));
       return {
-        stats: [stat(`Coverage (${lo} to ${hi} × income)`, `${money(v.income * lo)} to ${money(v.income * hi)}`), stat("$1M term, age 20 to 65", money(tc.total)), stat("Term + invest the difference", money(tw.total), "good")],
-        body: table(["Age", "Term, monthly", "Per year", "Years", "Total"], tc.rows.map((r) => [r.ages, money(r.monthly), money(r.annual), r.years, money(r.total)])) +
-          table(["Age", "Whole minus term, monthly", "Invested for the decade", "Grown to 65"], tw.rows.map((r) => [`${r.from} to ${r.to}`, money(r.diff), money(r.atEnd), money(r.at65)])) +
-          `<p class="muted small">Life insurance exists to protect your dependants. The income method says 10 to 12 times income but ignores age and family; the budget method adds up living costs, future expenses, debts and savings. Insure a stay-at-home partner too. Buying term and investing what whole life would have cost grows to about $3.2 million in the lecture's example (male, non-smoker).</p>`,
+        stats: [stat(`Income method (${v.lo} to ${v.hi} ×)`, `${money(v.income * v.lo)} to ${money(v.income * v.hi)}`), stat("Budget method", money(need)), stat("Term premiums, total", money(tc.total)), stat(`Term + invest the difference, at ${Math.round(v.end)}`, money(tw.total), "good")],
+        body: bars([{ label: "Income method, low", value: v.income * v.lo, color: "var(--ink-muted)" }, { label: "Income method, high", value: v.income * v.hi, color: "var(--ink-muted)" }, { label: "Budget method", value: need, color: "var(--citrus)" }]) +
+          table(["Age", "Term, monthly", "Per year", "Years", "Total"], tc.rows.map((r) => [r.ages, money(r.monthly), money(r.annual), r.years, money(r.total)])) +
+          table(["Age", "Whole minus term, monthly", "Invested for the period", `Grown to ${Math.round(v.end)}`], tw.rows.map((r) => [`${r.from} to ${r.to}`, money(r.diff), money(r.atEnd), money(r.at65)])) +
+          `<p class="muted small">Life insurance exists to protect your dependants. The income method says 10 to 12 times income but ignores age and family; the budget method adds up living costs, future expenses and debts, less what's already there. The budget-method lines are example numbers, not from the slides: replace them with yours. Insure a stay-at-home partner too. The premiums and the whole-vs-term differences are the lecture's quotes (male, non-smoker) and can be changed under Rules and assumptions; investing the difference grows to about $3.2 million in the lecture's example.</p>`,
       };
     },
   },
   retire: {
     keywords: ["retirement", "withdrawal rate", "4% rule", "how much do i need", "nest egg"],
     inputs: [["after", "Monthly spending goal, after tax (today's $)", 12000, { pre: "$" }], ["tax", "Tax rate in retirement", 26, { post: "%" }], ["other", "CPP, OAS and pensions per month", 3000, { pre: "$" }],
-      ["infl", "Inflation", 2.5, { post: "%" }], ["years", "Years until retirement", 14], ["wd", "Withdrawal rate", "0.04", { choices: [["0.03", "3%"], ["0.04", "4% (leave a legacy)"], ["0.05", "5%"], ["0.06", "6% (most you can safely take)"]] }],
-      ["ret", "Expected return while saving", 8, { post: "%" }], ["saved", "Already invested", 0, { pre: "$" }]],
+      ["infl", "Inflation", (F) => pc(F.inflation_retirement), RET], ["years", "Years until retirement", 14], ["wd", "Withdrawal rate", 4, { post: "%" }],
+      ["ret", "Expected return while saving", 8, RET], ["saved", "Already invested", 0, { pre: "$" }]],
     compute(v) {
-      const r = C.retirement({ afterTax: v.after, taxRate: v.tax / 100, otherIncome: v.other, inflation: v.infl / 100, years: v.years, withdrawal: +v.wd, ret: v.ret / 100, saved: v.saved });
+      const wd = Math.max(0.1, v.wd) / 100, r = C.retirement({ afterTax: v.after, taxRate: Math.min(v.tax, 99) / 100, otherIncome: v.other, inflation: v.infl / 100, years: Math.round(v.years), withdrawal: wd, ret: v.ret / 100, saved: v.saved });
       return {
         stats: [stat("You need invested", money(r.target), "good"), stat("Invest each month", money(r.monthlyNeeded), "bad")],
         body: table(["Step", "Result"], [["1. Spending goal (after tax)", money(v.after) + " a month"], [`2. Before tax: ÷ (1 − ${v.tax}%)`, money(r.preTax) + " a month"], ["3. Less CPP, OAS, pensions", money(r.fromSavings) + " from your investments"],
-          [`4. Inflate ${v.infl}% for ${v.years} years`, `${money(r.futureMonthly)} a month, ${money(r.annual)} a year`], [`5. ÷ ${pct(+v.wd, 0)} withdrawal rate`, `<b>${money(r.target)}</b>`], [`6. Years to go`, `${v.years}`], [`7. Monthly investment at ${v.ret}%`, `<b>${money(r.monthlyNeeded)}</b>`]]) +
+          [`4. Inflate ${v.infl}% for ${Math.round(v.years)} years`, `${money(r.futureMonthly)} a month, ${money(r.annual)} a year`], [`5. ÷ ${pct(wd, 2)} withdrawal rate`, `<b>${money(r.target)}</b>`], ["6. Already invested, grown", money(r.grownSaved)], [`7. Monthly investment at ${v.ret}%`, `<b>${money(r.monthlyNeeded)}</b>`]]) +
           `<p class="muted small">The Part V example: $12,000 a month after tax at 26% tax (the slide rounds to $16,300), less $3,000 of CPP leaves $13,300, inflated at 2.5% for 14 years to $18,793, rounded up to $230,000 a year; ÷ 4% = $5,750,000. 4% lets you leave a legacy; 5 to 6% is the most you can safely take; staying in the 3 to 4% range with enough stocks works whether you choose fixed or flexible withdrawals.</p>`,
       };
     },
@@ -337,16 +420,42 @@ async function toolsView() {
       `<a class="tool-card" href="#tools/${t.id}"><b>${esc(t.title)}</b><span>${esc(t.blurb)}</span></a>`).join("")}</div>`).join("")}`;
 }
 
-function inputHtml([key, label, def, o = {}]) {
-  const id = `t_${key}`;
-  if (o.choices) return `<label class="field"><span>${esc(label)}</span><select id="${id}" data-key="${key}" class="ssa-select">${o.choices.map(([v, l]) => `<option value="${v}"${v === def ? " selected" : ""}>${esc(l)}</option>`).join("")}</select></label>`;
-  return `<label class="field"><span>${esc(label)}</span><span class="tinput">${o.pre ? `<i>${o.pre}</i>` : ""}<input id="${id}" data-key="${key}" class="ssa-input" type="number" inputmode="decimal" step="any" min="0" value="${def}">${o.post ? `<i>${o.post}</i>` : ""}</span></label>`;
+// ---------- inputs: plain fields, editable lists, and the "Rules and assumptions" section ----------
+const defaultsFor = (tool, F) => Object.fromEntries(tool.inputs.map((i) => [i[0], typeof i[2] === "function" ? i[2](F) : i[2]]));
+function control(o, def, attr) {
+  if (o.choices) return `<select ${attr} class="ssa-select">${o.choices.map(([v, l]) => `<option value="${esc(v)}"${String(v) === String(def) ? " selected" : ""}>${esc(l)}</option>`).join("")}</select>`;
+  if (o.text) return `<input ${attr} class="ssa-input" type="text" value="${esc(def ?? "")}">`;
+  return `<span class="tinput">${o.pre ? `<i>${o.pre}</i>` : ""}<input ${attr} class="ssa-input" type="number" inputmode="decimal" step="any"${o.neg ? "" : ' min="0"'}${o.blank ? ' placeholder="no limit"' : ""} value="${def ?? ""}">${o.post ? `<i>${esc(o.post)}</i>` : ""}</span>`;
 }
-function inputsHtml(tool) {
-  const rows = new Map(), plain = [];
-  for (const i of tool.inputs) { const r = i[3] && i[3].row; if (r) { if (!rows.has(r)) rows.set(r, []); rows.get(r).push(i); } else plain.push(i); }
-  const grid = rows.size ? `<div class="tdebts">${[...rows].map(([name, ins]) => `<fieldset><legend>${esc(name)}</legend>${ins.map((i) => inputHtml([i[0], i[1].replace(/^.*: /, ""), i[2], i[3]])).join("")}</fieldset>`).join("")}</div>` : "";
-  return grid + plain.map(inputHtml).join("");
+const rowHtml = (o, vals) => `<div class="trow">${o.list.map(([c, l, co = {}], j) => `<label class="field${co.text ? " field--wide" : co.choices ? " field--choice" : ""}"><span>${esc(l)}</span>${control(co, vals[j], `data-col="${c}"`)}</label>`).join("")}<button type="button" class="trow__del" aria-label="Remove this row" title="Remove this row">×</button></div>`;
+function inputHtml([key, label, def, o = {}]) {
+  if (o.list) return `<fieldset class="tlist" data-list="${key}"><legend>${esc(label)}</legend><div class="tlist__rows">${def.map((r) => rowHtml(o, r)).join("")}</div><button type="button" class="ssa-btn ssa-btn--secondary ssa-btn--sm" data-add="${key}">+ Add a row</button></fieldset>`;
+  return `<label class="field"><span>${esc(label)}</span>${control(o, def, `data-key="${key}"`)}</label>`;
+}
+function fieldsHtml(tool, F) {
+  const d = defaultsFor(tool, F), h = (i) => inputHtml([i[0], i[1], d[i[0]], i[3]]);
+  const main = tool.inputs.filter((i) => !(i[3] && i[3].adv)), adv = tool.inputs.filter((i) => i[3] && i[3].adv);
+  return main.map(h).join("") + (adv.length ? `<details class="tadv"><summary>Rules and assumptions</summary><p class="muted small">These start at the course's figures. Change them to try another year, province or rule.</p>${adv.map(h).join("")}</details>` : "");
+}
+function readNum(el, o = {}) {
+  const raw = el.value.trim(), x = parseFloat(raw);
+  if (raw === "" || !isFinite(x)) return o.blank ? null : 0;
+  return o.neg ? x : Math.max(0, x);
+}
+function readValues(form, tool) {
+  const v = {};
+  for (const [key, , , o = {}] of tool.inputs) {
+    if (o.list) {
+      v[key] = [...form.querySelectorAll(`[data-list="${key}"] .trow`)].map((row) => Object.fromEntries(o.list.map(([c, , co = {}]) => {
+        const el = row.querySelector(`[data-col="${c}"]`);
+        return [c, co.text || co.choices ? el.value : readNum(el, co)];
+      })));
+    } else {
+      const el = form.querySelector(`[data-key="${key}"]`);
+      v[key] = o.choices || o.text ? el.value : readNum(el, o);
+    }
+  }
+  return v;
 }
 
 function toolView(d, id) {
@@ -354,21 +463,39 @@ function toolView(d, id) {
   view.innerHTML = `<p class="small"><a href="#tools">← All tools</a></p>
     <section class="sheet-head"><p class="eyebrow-sm">${esc(d.groups[meta.group])}</p><h2>${esc(meta.title)}</h2><p class="muted small">${esc(meta.blurb)}</p>${toolLabel(d)}</section>
     <div class="tool-layout">
-      <form class="ssa-card tool-inputs" id="toolForm" onsubmit="return false"><h3 class="ssa-card__title">Your numbers</h3>${inputsHtml(tool)}
+      <form class="ssa-card tool-inputs" id="toolForm" onsubmit="return false"><h3 class="ssa-card__title">Your numbers</h3><div id="toolFields" class="tool-fields">${fieldsHtml(tool, d.figures)}</div>
         <button type="button" class="ssa-btn ssa-btn--secondary ssa-btn--sm" id="toolReset">Back to the lecture example</button></form>
       <section class="ssa-card tool-out" aria-live="polite"><div id="toolOut"></div>
         <h4 class="tsub">From the slides</h4>${chips(meta.checks.map((c) => c.cite))}</section>
     </div>`;
   const form = $("#toolForm");
   const calc = () => {
-    const v = {};
-    form.querySelectorAll("[data-key]").forEach((el) => { v[el.dataset.key] = el.tagName === "SELECT" ? el.value : Math.max(0, parseFloat(el.value) || 0); });
     let out;
-    try { out = tool.compute(v, d.figures); } catch (e) { $("#toolOut").innerHTML = `<p class="status-err">Check your numbers: ${esc(e.message)}</p>`; return; }
+    try { out = tool.compute(readValues(form, tool), d.figures); } catch (e) { $("#toolOut").innerHTML = `<p class="status-err">Check your numbers: ${esc(e.message)}</p>`; return; }
     $("#toolOut").innerHTML = `<div class="tstats">${out.stats.map((s) => `<div class="tstat tstat--${s.tone || "plain"}"><span>${esc(s.label)}</span><b>${esc(s.value)}</b></div>`).join("")}</div>${out.body}`;
   };
   form.addEventListener("input", calc);
-  $("#toolReset").addEventListener("click", () => { form.querySelectorAll("[data-key]").forEach((el) => { const i = tool.inputs.find((x) => x[0] === el.dataset.key); el.value = i[2]; }); calc(); });
+  form.addEventListener("click", (e) => {
+    const add = e.target.closest("[data-add]"), del = e.target.closest(".trow__del");
+    if (add) {
+      const spec = tool.inputs.find((i) => i[0] === add.dataset.add)[3];
+      const rows = add.parentElement.querySelector(".tlist__rows");
+      rows.insertAdjacentHTML("beforeend", rowHtml(spec, spec.add));
+      const first = rows.lastElementChild.querySelector("input, select");
+      if (first) first.focus();
+      calc();
+    } else if (del) {
+      const list = del.closest(".tlist"); del.closest(".trow").remove();
+      const next = list.querySelector(".trow input, [data-add]"); if (next) next.focus();
+      calc();
+    }
+  });
+  $("#toolReset").addEventListener("click", () => {
+    const open = $("#toolFields .tadv")?.open;
+    $("#toolFields").innerHTML = fieldsHtml(tool, d.figures);
+    if (open) $("#toolFields .tadv").open = true;
+    calc();
+  });
   calc();
 }
 
