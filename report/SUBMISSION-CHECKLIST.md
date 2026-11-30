@@ -1,7 +1,9 @@
 # Submission checklist (due Wed Dec 9, 11:59 PM, Final Project folder: Assessments > Assignments)
 
 ## Before your presentation (Dec 3 or Dec 8)
-- [ ] Open the slides (link in chat), fill the yellow [CONFIRM] spots on slides 2 and 9, and practise with the speaker notes.
+- [ ] Open the slides (link in chat): fill the [CONFIRM] spots on slides 2 and 10 and the stop number on slide 12, then practise with the speaker notes.
+- [ ] Run the 3-minute live demo (report/demo-script.md) three times the day before. Don't click Regenerate on the Chapter 4 study sheet: the demo uses its "slide 36" badge.
+- [ ] Rehearse the five hard questions out loud (report/qa-prep.md).
 - [ ] Start the site before class: `cd "/Users/taylor/AI Class Project/final-project" && ./.venv/bin/python -m uvicorn agent.web:app --port 8000`, then open http://localhost:8000.
 - [ ] Check Claude Code is still logged in: `claude -p "Reply with exactly: pong"`.
 - [ ] Record a backup screen video of the demo (report/demo-script.md) in case the classroom network fails.

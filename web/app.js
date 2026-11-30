@@ -23,28 +23,38 @@ function render(text) {
   }
   return (inList ? html + "</ul>" : html).replace(/\s*\[([^\[\]]+?, (?:slide|page) \d+)\]/g, "");
 }
-// One chip per deck: "Deck · slides 5, 9, 10, 18 +16 more" (full list on hover), so long summaries stay tidy.
+// One chip per deck: "Deck · slides 5, 9, 10, 18 +16 more", so long summaries stay tidy.
+// Each number opens that slide in the slide viewer; "+16 more" shows the rest.
 const SHOW_SLIDES = 4;
 function chips(cites) {
   if (!cites || !cites.length) return "";
   const decks = new Map();
   for (const c of cites) {
+    const raw = String(c).match(/^\[(.+), (slide|page) (\d+)\]$/);
     const m = prettyCite(c).match(/^(.*), (slide|page) (\d+)$/);
-    if (!m) { decks.set(c, { name: prettyCite(c), unit: "", nums: [] }); continue; }
-    const d = decks.get(m[1]) || { name: m[1], unit: m[2], nums: [] };
+    if (!m || !raw) { decks.set(c, { name: prettyCite(c), unit: "", nums: [] }); continue; }
+    const d = decks.get(m[1]) || { name: m[1], src: raw[1], unit: m[2], nums: [] };
     if (!d.nums.includes(Number(m[3]))) d.nums.push(Number(m[3]));
     decks.set(m[1], d);
   }
   const html = [...decks.values()].map((d) => {
     d.nums.sort((a, b) => a - b);
     if (!d.nums.length) return `<span class="ssa-cite">${esc(d.name)}</span>`;
-    const shown = d.nums.slice(0, SHOW_SLIDES).join(", ");
-    const more = d.nums.length > SHOW_SLIDES ? ` +${d.nums.length - SHOW_SLIDES} more` : "";
-    const label = `${d.name} · ${d.unit}${d.nums.length > 1 ? "s" : ""} ${shown}${more}`;
-    return `<span class="ssa-cite" title="${esc(`${d.name}, ${d.unit}s ${d.nums.join(", ")}`)}">${esc(label)}</span>`;
+    const btn = (n) => `<button type="button" class="cite-n" data-slide-src="${esc(d.src)}" data-slide-n="${n}" aria-label="Open ${esc(d.name)}, ${d.unit} ${n}">${n}</button>`;
+    const shown = d.nums.slice(0, SHOW_SLIDES).map(btn).join(", ");
+    const rest = d.nums.slice(SHOW_SLIDES);
+    const more = rest.length ? `<span class="cite-rest" hidden>, ${rest.map(btn).join(", ")}</span> <button type="button" class="cite-more" aria-label="Show ${rest.length} more ${d.unit}s">+${rest.length} more</button>` : "";
+    return `<span class="ssa-cite" title="Tap a number to open that ${d.unit}"><span>${esc(d.name)} · ${d.unit}${d.nums.length > 1 ? "s" : ""}</span> ${shown}${more}</span>`;
   }).join("");
   return `<div class="ssa-cites">${html}</div>`;
 }
+document.addEventListener("click", (e) => {
+  const more = e.target.closest(".cite-more");
+  if (!more) return;
+  const rest = more.previousElementSibling;
+  if (rest) rest.hidden = false;
+  more.remove();
+});
 
 async function api(path, body) {
   let opts = {};
@@ -243,7 +253,7 @@ async function openSlide(source, n, returnFocus) {
     <p class="muted small">The slide's text and pictures, taken from the course file. The layout and design aren't shown.</p>
     <div class="slide-nav">
       <button type="button" class="ssa-btn ssa-btn--secondary ssa-btn--sm" data-go="${n - 1}"${n <= 1 ? " disabled" : ""}>← ${unit} ${n - 1 || ""}</button>
-      <button type="button" class="ssa-btn ssa-btn--primary ssa-btn--sm" data-close>Back to the study sheet</button>
+      <button type="button" class="ssa-btn ssa-btn--primary ssa-btn--sm" data-close>${sheetSource() ? "Back to the study sheet" : "Close"}</button>
       <button type="button" class="ssa-btn ssa-btn--secondary ssa-btn--sm" data-go="${n + 1}"${n >= s.total ? " disabled" : ""}>${unit} ${n < s.total ? n + 1 : ""} →</button>
     </div>`;
   body.querySelectorAll("[data-close]").forEach((b) => b.addEventListener("click", () => dlg.close()));

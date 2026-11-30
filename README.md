@@ -22,6 +22,24 @@ Open http://localhost:8000.
 Chapter 3 lecture on goals, budgeting and emergency funds), so ask about those topics. The full 34-file course is in
 the GitHub repository.
 
+## What's in the portal
+
+- **Ask** (the docked panel): answers only from the course files, with citations. Every slide number in a citation
+  opens that slide (text, tables, pictures and speaker notes) in a viewer, via `/api/slide`.
+- **Content**: every deck has a **study sheet** (sections, key terms, numbers to remember, self-check questions).
+  It's built once by the model (`CLAUDE_CLI_STUDY_MODEL`, default Sonnet), fact-checked in code (every number and
+  term must appear on the slide it cites; anything else is dropped), and cached in `courses/<id>/studysheets/`
+  (git-ignored, so a fresh copy builds each sheet the first time it's opened). Sections fold up, and each
+  "slide N" badge opens the slide.
+- **Tools**: 20 calculators and charts (tax, RRSP/TFSA, RESP, mortgages, CMHC, debt snowball/avalanche, fees,
+  retirement and more). They run in the browser with no AI (`web/calc.js`, `web/tools.js`), start from the
+  instructor's own worked examples, and take any numbers, rows and rules the student chooses. The course figures
+  live in `courses/mos2277a/tools.json` with a slide citation each; `tests/test_tools.py` checks every quoted
+  figure is on its slide, and `tests/calc.test.js` reproduces the slides' worked examples. Student-added courses
+  have no tools, since their figures haven't been checked.
+- **Calendar**, **Grades**: the study plan from hand-checked dates, practice-quiz scores and topics to review
+  (memory is opt-in).
+
 ## Model providers (set `MODEL_PROVIDER` in `.env`)
 
 | Provider | What you need | Notes |
