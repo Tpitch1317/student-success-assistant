@@ -29,8 +29,15 @@ the GitHub repository.
   Under each answer: **Explain it more simply**, **Give me an example** and **Quiz me on this** (a short follow-up
   also searches with the last question and sees the slides the last answer cited), and **Was this useful?**
   Helpful / Report a problem. Reports go to `courses/<id>/feedback.jsonl` (git-ignored) for the instructor;
-  `python -m agent.feedback mos2277a` counts them by week.
-- **Content**: every deck has a **study sheet** (sections, key terms, numbers to remember, self-check questions).
+  `python -m agent.feedback mos2277a` counts them by week. While an answer is being written, the panel shows
+  which slides are being read. A conversation's first question asked again gets the same checked answer instantly
+  from `courses/<id>/answer_cache.json` (git-ignored; labelled "Saved answer"); follow-ups, questions about
+  dates, and students with memory on always get a fresh answer, and the cache empties when the course files,
+  rules or persona change. Tests and evals never use it.
+- **Content**: the search box also searches **inside the slides** (`/api/search`, keyword search, no AI): each
+  result shows the matching words and opens its slide. Image credits, links and leftover HTML in slide text are
+  ignored by search and never shown to the AI (`agent/retrieve.py`, `clean`).
+  Every deck has a **study sheet** (sections, key terms, numbers to remember, self-check questions).
   It's built once by the model (`CLAUDE_CLI_STUDY_MODEL`, default Sonnet), fact-checked in code (every number and
   term must appear on the slide it cites; anything else is dropped), and cached in `courses/<id>/studysheets/`
   (git-ignored, so a fresh copy builds each sheet the first time it's opened). Sections fold up, and each
