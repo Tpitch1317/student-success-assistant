@@ -174,8 +174,8 @@ async function ask(text) {
       if (tools.length) el.insertAdjacentHTML("beforeend", `<div class="tool-suggest small">Try it yourself: ${tools.map((t) => `<a href="#tools/${t.id}">${esc(t.title)}</a>`).join(" · ")}</div>`);
     }
     if (r.kind === "answer" || r.kind === "not_covered") answerExtras(el, text, r);
-    state.history.push({ role: "user", content: text }, { role: "assistant", content: r.text });
-    state.history = state.history.slice(-6);
+    // The server signs each exchange it may see again; refusals come back unsigned and are not kept.
+    if (r.turn) state.history = [...state.history, r.turn].slice(-3);
     refreshIfVisible();
   });
 }
