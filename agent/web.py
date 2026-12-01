@@ -21,11 +21,12 @@ from agent.course import list_courses, load_course
 from agent.deadlines import load_deadlines
 from agent.ingest import COURSES_ROOT
 from agent.memory import Memory
-from agent.model import Message, Model, ModelError, get_model, get_study_model
+from agent.model import Model, ModelError, get_model, get_study_model
 from agent.slides import slide_detail, slide_image
 from agent.studysheet import SheetError, deck_chunks
 from agent.events import EventError, PersonalEvents
 from agent.feedback import REASONS, FeedbackError, record as record_feedback, summary as feedback_summary
+from agent.history import REPLAYABLE, TurnSigner
 from agent.retrieve import WEAK_SCORE, clean, tokenize
 from agent.uploads import MAX_FILE_BYTES, NotEditable, UploadError, add_materials, create_course, delete_course
 
@@ -123,10 +124,11 @@ def _reply(r: AgentReply) -> dict:
 
 def create_app(model_factory: Callable[[], Model] = get_model, root: Path = COURSES_ROOT,
                study_model_factory: Callable[[], Model] = get_study_model,
-               min_score: float = WEAK_SCORE) -> FastAPI:
+               min_score: float = WEAK_SCORE, history_key: bytes | None = None) -> FastAPI:
     app = FastAPI(title="Course Study Agent")
     app.state.root = Path(root)
     agents: dict[str, Agent] = {}
+    signer = TurnSigner(history_key)  # random key per process unless a test passes one
 
     def course_ids() -> set[str]:
         return {c.id for c in list_courses(root=app.state.root)}
@@ -162,9 +164,10 @@ def create_app(model_factory: Callable[[], Model] = get_model, root: Path = COUR
     def chat(body: ChatIn):
         msg = clean(body.message)
         agent = get_agent(body.course_id)
-        history = [Message(h["role"], str(h["content"])[:MAX_CHARS]) for h in body.history
-                   if h.get("role") in ("user", "assistant") and h.get("content")]
-        return _reply(agent.chat(msg, history=history))
+        # Only turns this server signed come back as history (agent/history.py); forged or edited ones are dropped.
+        r = agent.chat(msg, history=signer.verify(body.course_id, body.history))
+        turn = signer.sign(body.course_id, msg, r.text) if r.kind in REPLAYABLE else None
+        return {**_reply(r), "turn": turn}
 
     @app.post("/api/quiz")
     def quiz(body: QuizIn):

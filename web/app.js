@@ -185,8 +185,8 @@ async function ask(text) {
     }
     if (r.cached) el.insertAdjacentHTML("beforeend", '<p class="cached-note">Saved answer: this exact question was answered and checked before, so it opened instantly.</p>');
     if (r.kind === "answer" || r.kind === "not_covered") answerExtras(el, text, r);
-    state.history.push({ role: "user", content: text }, { role: "assistant", content: r.text });
-    state.history = state.history.slice(-6);
+    // The server signs each exchange it may see again; refusals come back unsigned and are not kept.
+    if (r.turn) state.history = [...state.history, r.turn].slice(-3);
     refreshIfVisible();
   });
 }
