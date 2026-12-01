@@ -83,3 +83,17 @@ def test_each_distinctive_question_word_gets_a_passage():
     cs += [Chunk("c", "ch14.pptx", "slide 9", "TFSA contributions grow tax free")] + [Chunk("c", "x.pptx", f"slide {i}", f"filler topic {i}") for i in range(30)]
     hits = Retriever(cs, min_score=0.1).search("pay off my credit card or put it in my TFSA?", k=4)
     assert "ch14.pptx" in {h.chunk.source for h in hits}
+
+
+def test_image_credits_and_links_are_not_searched():
+    from agent.retrieve import clean
+    noisy = 'Why is Money #3? ATTRIBUTION <a href="http://www.freepik.com/x">Background vector designed by Freepik</a> http://www.freepik.com/y'
+    assert clean(noisy) == "Why is Money #3?"
+    cs = chunks() + [Chunk("c", "intro.pptx", "slide 5", noisy)]
+    assert Retriever(cs, min_score=0.1).search("attribution") == []
+
+
+def test_a_real_attribution_rule_is_kept():
+    from agent.retrieve import clean
+    assert "attribution rule" in clean("The attribution rule applies to spousal loans. ATTRIBUTIONS <a href='x'>Designed by Freepik</a>")
+    assert "ATTRIBUTION" not in clean("The attribution rule applies to spousal loans. ATTRIBUTIONS <a href='x'>Designed by Freepik</a>")
