@@ -285,6 +285,7 @@ def test_evals_and_tests_never_use_the_cache_by_default(pack):
     a.chat("How big should an emergency fund be?")
     assert len(m.calls) == 2 and not (pack / "demo" / "answer_cache.json").exists()
 
+
 def test_split_graded_request_never_reaches_model(pack):
     from agent.model import Message
 

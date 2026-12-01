@@ -165,7 +165,8 @@ class Agent:
         return AgentReply(v.reply or "", refused=True, kind="refused") if v.action != "allow" else None
 
     def chat(self, message: str, history: list[Message] | None = None) -> AgentReply:
-        blocked = self._guard(message)  # guardrails always run first, cached or not
+        # Guardrails always run first, cached or not; the conversation check sees the earlier turns too.
+        blocked = self._guard(message) or self._guard_conversation(message, history)
         if blocked:
             return blocked
         key = self._cache_key(message, history)
@@ -180,9 +181,7 @@ class Agent:
         return reply
 
     def _chat(self, message: str, history: list[Message] | None = None) -> AgentReply:
-        blocked = self._guard(message) or self._guard_conversation(message, history)
-        if blocked:
-            return blocked
+        # chat() has already run the guardrails and checked the answer cache.
         reply = self._answer(message, history)
         note = support_note(message)  # e.g. a question about the insurance suicide clause
         if note and reply.kind in ("answer", "not_covered"):
