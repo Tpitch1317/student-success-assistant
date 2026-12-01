@@ -49,6 +49,17 @@ def _fold(text: str) -> str:
     return "".join(c for c in unicodedata.normalize("NFKD", text.lower()) if not unicodedata.combining(c))
 
 
+# Image credits, web links and leftover HTML in slide text ("ATTRIBUTION <a href=...>Background vector designed by
+# Freepik</a> http://...") would otherwise match searches like "attribution" and clutter what the AI reads.
+CREDIT_WORD = re.compile(r"\bATTRIBUTIONS?\b:?")  # capitals only: a real slide's "attribution rule" is kept
+CREDIT = re.compile(r"<a\b[^>]*>.*?</a>|<[^>]+>|https?://\S+|www\.\S+|\b[\w ]{0,40}designed by freepik\b", re.I | re.S)
+
+
+def clean(text: str) -> str:
+    """Slide text without image credits, links or HTML: what search, snippets and the AI see."""
+    return re.sub(r"[ \t]{2,}", " ", CREDIT.sub(" ", CREDIT_WORD.sub(" ", text))).strip()
+
+
 def tokenize(text: str) -> list[str]:
     return [_stem(w) for t in TOKEN.findall(_fold(text)) if t not in STOPWORDS for w in ALIASES.get(t, t).split()]
 
@@ -70,7 +81,7 @@ class Retriever:
     def __init__(self, chunks: list[Chunk], min_score: float = WEAK_SCORE):
         self.chunks = chunks
         self.min_score = min_score
-        self._bm25 = BM25Okapi([tokenize(c.text) or ["_"] for c in chunks]) if chunks else None
+        self._bm25 = BM25Okapi([tokenize(clean(c.text)) or ["_"] for c in chunks]) if chunks else None
         self._small = 0 < len(chunks) < SMALL_CORPUS
         self._vocab = sorted(w for w in self._bm25.idf if w.isalpha() and len(w) >= 4) if chunks else []
         if self._small:

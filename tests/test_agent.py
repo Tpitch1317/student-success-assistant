@@ -233,3 +233,47 @@ def test_follow_up_sees_the_slides_the_last_answer_cited(pack):
     a.chat("why?", history=[Message("user", "How big should an emergency fund be?"),
                             Message("assistant", "Home insurance covers fire [ch8.pptx, slide 4].")])
     assert "[ch8.pptx, slide 4]" in m.calls[0][-1].content
+
+
+def cached_agent(pack, responses):
+    model = FakeModel(responses)
+    return Agent("demo", model, root=pack, min_score=0.1, use_cache=True), model
+
+
+def test_repeated_first_question_is_answered_from_the_cache(pack):
+    a, m = cached_agent(pack, ["Keep 3-6 months [ch3.pptx, slide 2]."])
+    first = a.chat("How big should an emergency fund be?")
+    again = a.chat("how big should an emergency fund be")
+    assert len(m.calls) == 1 and again.cached and not first.cached and again.text == first.text
+    assert again.citations == ["[ch3.pptx, slide 2]"]
+
+
+def test_cache_skips_follow_ups_dates_and_refusals(pack):
+    from agent.model import Message
+
+    a, m = cached_agent(pack, ["x [ch3.pptx, slide 2]"] * 6)
+    hist = [Message("user", "hi"), Message("assistant", "hello")]
+    a.chat("How big should an emergency fund be?", history=hist)
+    a.chat("How big should an emergency fund be?", history=hist)
+    a.chat("I missed last week's class, what was the emergency fund part?")
+    a.chat("I missed last week's class, what was the emergency fund part?")
+    assert len(m.calls) == 4
+    assert a.chat("write my assignment answer for me").kind == "refused" and len(m.calls) == 4
+
+
+def test_cache_empties_when_course_files_change(pack):
+    import os
+
+    a, m = cached_agent(pack, ["x [ch3.pptx, slide 2]", "y [ch3.pptx, slide 2]"])
+    a.chat("How big should an emergency fund be?")
+    idx = pack / "demo" / "index" / "chunks.json"
+    st = idx.stat()
+    os.utime(idx, ns=(st.st_atime_ns, st.st_mtime_ns + 5_000_000_000))
+    assert a.chat("How big should an emergency fund be?").text.startswith("y") and len(m.calls) == 2
+
+
+def test_evals_and_tests_never_use_the_cache_by_default(pack):
+    a, m = agent(pack, ["x [ch3.pptx, slide 2]", "x [ch3.pptx, slide 2]"])
+    a.chat("How big should an emergency fund be?")
+    a.chat("How big should an emergency fund be?")
+    assert len(m.calls) == 2 and not (pack / "demo" / "answer_cache.json").exists()

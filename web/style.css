@@ -440,3 +440,33 @@ button.sheet-cite:hover, button.sheet-cite:focus-visible { background: var(--bra
   .ssa-topbar__brand small { display: none; }
   .deck-row__actions .ssa-btn { flex: 1 1 auto; white-space: nowrap; padding-left: 10px; padding-right: 10px; }
 }
+
+/* Content: search inside the slides */
+.slide-hits { margin: 0 0 var(--space-6); padding: var(--space-4); border: 1px solid var(--brand-line); border-radius: var(--radius-lg); background: var(--surface); }
+.slide-hits__title { margin: 0 0 var(--space-3); font: 700 16px/22px var(--font-sans); display: flex; gap: var(--space-2); align-items: baseline; flex-wrap: wrap; }
+.slide-hits__list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: var(--space-2); }
+.slide-hit { display: grid; gap: 4px; width: 100%; height: 100%; padding: var(--space-3); border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface-sunken); color: var(--ink); font: inherit; text-align: left; cursor: pointer; transition: border-color .15s, background .15s; }
+.slide-hit:hover, .slide-hit:focus-visible { border-color: var(--brand); background: var(--brand-soft); outline: none; }
+.slide-hit__where { font: 700 12px/16px var(--font-sans); color: var(--brand-text); letter-spacing: .02em; }
+.slide-hit__text { font-size: 14px; line-height: 20px; color: var(--ink-muted); overflow-wrap: anywhere; }
+.slide-hit mark { background: var(--citrus-soft); color: var(--citrus-ink); border-radius: 3px; padding: 0 2px; }
+.ssa-thinking { flex-wrap: wrap; }
+.thinking-src { flex-basis: 100%; margin-top: 4px; font: 500 12px/17px var(--font-sans); color: var(--ink-muted); animation: fc-in .2s ease-out; }
+.cached-note { margin: 6px 0 0 !important; font: 500 11px/16px var(--font-sans); opacity: .75; }
+
+/* The main column's own width decides the layout, so it also adapts when the assistant panel takes space beside it */
+.host { container-type: inline-size; container-name: host; }
+@container host (max-width: 880px) {
+  .hero { grid-template-columns: 1fr; gap: var(--space-4); }
+  .hero h1 { font-size: 26px; line-height: 32px; }
+  .hero__side { justify-content: space-between; }
+  .hero-next { min-width: 0; flex: 1; max-width: none; }
+  .hero-ring { width: 76px; height: 76px; }
+  .home-focus, .home-upcoming { grid-column: span 12; }
+}
+@container host (max-width: 640px) {
+  .deck-row { flex-wrap: wrap; }
+  .deck-row__actions { width: 100%; justify-content: flex-start; }
+  .deck-row__actions .ssa-btn { flex: 1 1 auto; white-space: nowrap; }
+  .bento { grid-template-columns: 1fr 1fr; }
+}

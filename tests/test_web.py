@@ -209,3 +209,17 @@ def test_feedback_report_is_stored_and_summarised(client):
     assert client.get("/api/feedback/summary", params={"course_id": "demo"}).json()["problems"] == 1
     assert client.post("/api/feedback", json={"course_id": "demo", "helpful": False, "reason": "nope"}).status_code == 400
     assert client.post("/api/feedback", json={"course_id": "../x", "helpful": True}).status_code == 404
+
+
+def test_search_finds_slides_with_a_snippet_and_no_model_call(client):
+    hits = client.get("/api/search", params={"course_id": "demo", "q": "emergency fund"}).json()
+    assert hits[0]["source"] == "ch3.pptx" and hits[0]["n"] == 2 and "emergency fund" in hits[0]["snippet"].lower()
+    assert client.get("/api/search", params={"course_id": "demo", "q": "  "}).json() == []
+    assert client.get("/api/search", params={"course_id": "../etc", "q": "x"}).status_code == 404
+
+
+def test_snippet_centres_on_the_query_word():
+    from agent.web import snippet
+    text = "filler " * 60 + "the attribution rule applies to spousal RRSPs " + "more " * 60
+    s = snippet(text, "attribution rule")
+    assert "attribution rule" in s and s.startswith("…") and len(s) < 200
