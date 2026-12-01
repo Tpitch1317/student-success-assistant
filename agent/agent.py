@@ -14,7 +14,7 @@ from agent.guardrails import CITATION, NOT_COVERED, normalize_citations, post_ch
 from agent.ingest import COURSES_ROOT, load_chunks
 from agent.memory import Memory
 from agent.model import Message, Model, ModelError
-from agent.retrieve import WEAK_SCORE, Hit, Retriever
+from agent.retrieve import WEAK_SCORE, Hit, Retriever, tokenize
 from agent.studysheet import _cache_path, build_sheet, deck_chunks
 
 RETRY_TEXT = "I couldn't reach the AI model just now. Please try again in a moment."
@@ -22,6 +22,12 @@ NO_INDEX_TEXT = "There are no course materials loaded for this course yet. Add f
 NO_UPLOADS_TEXT = "You haven't added any files to this course yet. Use Add files on the Content tab to upload your slides, notes or course outline."
 CITE_REMINDER = "Your last answer was missing valid citations. Rewrite it, citing every fact with a passage tag exactly as shown, or reply exactly: " + NOT_COVERED
 HISTORY_LIMIT = 6
+FOLLOW_UP_WORDS = 4  # a message with this few topic words ("why?", "explain that more simply") leans on the last question
+# Questions about a particular class or week ("I missed last Monday's class", "what's next week?")
+SCHEDULE_Q = re.compile(
+    r"\b(miss(ed)?|skip(ped)?)\b.{0,40}\b(class|lecture|week)"
+    r"|\b(last|this|next|today'?s|tonight'?s|yesterday'?s|tomorrow'?s|monday'?s?)\b.{0,25}\b(class|lecture|week)\b"
+    r"|\bwhat('s| is| was) (due|next)\b|\bwhen is (the |my )?(next )?(class|lecture)\b", re.I)
 
 
 @dataclass
@@ -40,15 +46,48 @@ class Agent:
         self.chunks = load_chunks(course_id, root=self.root)
         self.retriever = Retriever(self.chunks, min_score=min_score)
         self.memory = Memory(course_id, root=self.root)
+        self.today: date | None = None  # tests pin the date; otherwise today
+
+    def _today(self) -> date:
+        return self.today or date.today()
+
+    def _calendar(self) -> str:
+        """The hand-checked course calendar, with each class's lecture files, for questions about a class or week."""
+        files = {w["date"]: w["files"] for w in self.course.weeks}
+        name = lambda f: self.course.titles.get(f) or re.sub(r"^MOS\d+_", "", Path(f).stem)
+        lines = []
+        for d in load_deadlines(self.course_id, root=self.root):
+            extra = f" (lecture files: {'; '.join(name(f) for f in files[d.date.isoformat()])})" if d.kind == "class" and files.get(d.date.isoformat()) else ""
+            lines.append(f"- {d.date:%a %b %d, %Y}: {d.title}{extra}{f' ({d.note})' if d.note else ''}")
+        return "\n".join(lines)
+
+    def _schedule_hits(self) -> list[Hit]:
+        """The schedule and syllabus passages, so an answer about the calendar can cite them."""
+        return [Hit(c, 0.0) for c in self.chunks if re.search(r"schedule", c.source, re.I)][:2]
 
     # ---- helpers -------------------------------------------------------------------------
     def _system(self) -> str:
         rules = "\n".join(f"- {r}" for r in self.course.grading_rules)
-        parts = [load_persona(), f"Course: {self.course.name}\nInstructor: {self.course.instructor}\nCourse rules:\n{rules}"]
+        parts = [load_persona(), f"Course: {self.course.name}\nInstructor: {self.course.instructor}\nCourse rules:\n{rules}",
+                 f"Today is {self._today():%A, %B %d, %Y}."]
         summary = self.memory.summary()
         if summary:
             parts.append("What this student has studied (use to tailor help):\n" + summary)
         return "\n\n".join(parts)
+
+    @staticmethod
+    def _query(message: str, history: list[Message] | None) -> str:
+        """Search text for a turn: a short follow-up ("give me an example") also searches the student's last question."""
+        if len(tokenize(message)) > FOLLOW_UP_WORDS:
+            return message
+        last = next((m.content for m in reversed(history or []) if m.role == "user"), "")
+        return f"{last} {message}".strip()
+
+    def _cited_last(self, history: list[Message] | None) -> list[Hit]:
+        last = next((m.content for m in reversed(history or []) if m.role == "assistant"), "")
+        wanted = list(dict.fromkeys(CITATION.findall(last)))[:6]
+        by_tag = {f"{c.source}, {c.locator}": c for c in self.chunks}
+        return [Hit(by_tag[t], 0.0) for t in wanted if t in by_tag and not scan_chunk(by_tag[t].text)]
 
     def _search(self, query: str, k: int) -> list[Hit]:
         return [h for h in self.retriever.search(query, k=k) if not scan_chunk(h.chunk.text)]
@@ -83,10 +122,23 @@ class Agent:
         return reply
 
     def _answer(self, message: str, history: list[Message] | None) -> AgentReply:
-        hits = self._search(message, k=6)
+        hits = self._search(self._query(message, history), k=6)
+        if self._query(message, history) != message:
+            # A follow-up also sees the slides the last answer cited, so it builds on that answer instead of
+            # "correcting" it for citing slides it can no longer see.
+            seen = {h.citation for h in hits}
+            hits = [h for h in self._cited_last(history) if h.citation not in seen] + hits
+        system = self._system()
+        calendar = self._calendar() if SCHEDULE_Q.search(message) else ""
+        if calendar:
+            seen = {h.citation for h in hits}
+            hits = [h for h in self._schedule_hits() if h.citation not in seen] + hits
+            system += ("\n\nCourse calendar (hand-checked from the syllabus and class schedule). Use it to work out which class "
+                       "the student means, cite the schedule passage for it, and suggest the lecture files and their study "
+                       "sheets on the Content tab:\n" + calendar)
         if not hits:
             return AgentReply(NOT_COVERED, kind="not_covered")
-        msgs = [Message("system", self._system()), *(history or [])[-HISTORY_LIMIT:],
+        msgs = [Message("system", system), *(history or [])[-HISTORY_LIMIT:],
                 Message("user", f"{self._passages(hits)}\n\nStudent question: {message}")]
         try:
             reply = normalize_citations(self.model.generate(msgs).text.strip())
@@ -135,7 +187,7 @@ class Agent:
                 and isinstance(q.get("options"), list) and len(q["options"]) == 4
                 and isinstance(q.get("answer_index"), int) and 0 <= q["answer_index"] <= 3 and q.get("question")]
         for q in quiz:
-            q["question"] = re.sub(r"^\s*practice quiz\s*:\s*", "", q["question"], flags=re.I)
+            q["question"] = re.sub(r"^\s*[\[(]?\s*practice quiz\s*[\])]?\s*[:.\-–]?\s*", "", q["question"], flags=re.I)
         if not quiz:
             return AgentReply(NOT_COVERED, kind="not_covered", quiz=[])
         self.memory.record_topic(topic)

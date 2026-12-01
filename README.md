@@ -22,6 +22,33 @@ Open http://localhost:8000.
 Chapter 3 lecture on goals, budgeting and emergency funds), so ask about those topics. The full 34-file course is in
 the GitHub repository.
 
+## What's in the portal
+
+- **Ask** (the docked panel): answers only from the course files, with citations. Every slide number in a citation
+  opens that slide (text, tables, pictures and speaker notes) in a viewer, via `/api/slide`.
+  Under each answer: **Explain it more simply**, **Give me an example** and **Quiz me on this** (a short follow-up
+  also searches with the last question and sees the slides the last answer cited), and **Was this useful?**
+  Helpful / Report a problem. Reports go to `courses/<id>/feedback.jsonl` (git-ignored) for the instructor;
+  `python -m agent.feedback mos2277a` counts them by week.
+- **Content**: every deck has a **study sheet** (sections, key terms, numbers to remember, self-check questions).
+  It's built once by the model (`CLAUDE_CLI_STUDY_MODEL`, default Sonnet), fact-checked in code (every number and
+  term must appear on the slide it cites; anything else is dropped), and cached in `courses/<id>/studysheets/`
+  (git-ignored, so a fresh copy builds each sheet the first time it's opened). Sections fold up, and each
+  "slide N" badge opens the slide. Each sheet is also a deck of **flashcards** (`#cards/<file>`; no AI): flip,
+  mark Again or Got it (keys 1 and 2), then practise the missed cards.
+- **Tools**: 20 calculators and charts (tax, RRSP/TFSA, RESP, mortgages, CMHC, debt snowball/avalanche, fees,
+  retirement and more). They run in the browser with no AI (`web/calc.js`, `web/tools.js`), start from the
+  instructor's own worked examples, and take any numbers, rows and rules the student chooses. The course figures
+  live in `courses/mos2277a/tools.json` with a slide citation each; `tests/test_tools.py` checks every quoted
+  figure is on its slide, and `tests/calc.test.js` reproduces the slides' worked examples. Student-added courses
+  have no tools, since their figures haven't been checked.
+- **Design**: the portal's colours, type and components come from the design system in `web/tokens.css` and
+  `web/ssa.css`. Page transitions, the sliding tab underline, card lifts, the flashcard flip and count-up numbers use
+  Motion (motion.dev, the animation library behind Framer; MIT), vendored in `web/vendor/` so it works offline.
+  `web/fx.js` wraps it; with "reduce motion" on, or if it fails to load, pages appear in their final state.
+- **Calendar**, **Grades**: the study plan from hand-checked dates, practice-quiz scores and topics to review
+  (memory is opt-in).
+
 ## Model providers (set `MODEL_PROVIDER` in `.env`)
 
 | Provider | What you need | Notes |
@@ -34,7 +61,12 @@ the GitHub repository.
 
 ```bash
 ./.venv/bin/python -m pytest -q
+node --test tests/
 ```
+
+Against the live model: `python -m evals.run_evals` scores 31 test conversations, and, with the site running,
+`python evals/scenarios.py evals/results-scenarios.json` saves the replies to 26 real-life student scenarios for a
+person to read (see `report/scenarios.md`).
 
 ## Course packs
 

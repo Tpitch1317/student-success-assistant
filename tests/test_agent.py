@@ -189,3 +189,54 @@ def test_partial_answer_drops_misleading_not_covered_opener(pack):
 def test_plain_not_covered_still_not_covered(pack):
     a, _ = agent(pack, [NOT_COVERED])
     assert a.chat("emergency fund size?").kind == "not_covered"
+
+
+def test_prompt_states_todays_date(pack):
+    a, m = agent(pack, ["x [ch3.pptx, slide 2]"])
+    a.today = date(2026, 11, 30)
+    a.chat("How big should an emergency fund be?")
+    assert "Today is Monday, November 30, 2026." in m.calls[0][0].content
+
+
+def test_class_question_gets_the_course_calendar(pack):
+    a, m = agent(pack, ["x [ch3.pptx, slide 2]"])
+    a.chat("I missed last week's class, what was the emergency fund part about?")
+    assert "Course calendar" in m.calls[0][0].content and "Assignment 1 due" in m.calls[0][0].content
+
+
+def test_other_questions_skip_the_calendar(pack):
+    a, m = agent(pack, ["x [ch3.pptx, slide 2]"])
+    a.chat("How big should an emergency fund be?")
+    assert "Course calendar" not in m.calls[0][0].content
+
+
+@pytest.mark.parametrize("label", ["[Practice quiz] ", "(Practice quiz) ", "Practice quiz - "])
+def test_quiz_strips_bracketed_label(pack, label):
+    q = json.dumps([{"question": label + "How many months?", "options": ["1", "3-6", "12", "24"],
+                     "answer_index": 1, "citation": "[ch3.pptx, slide 2]"}])
+    a, _ = agent(pack, [q])
+    assert a.quiz("emergency fund", n=1).quiz[0]["question"] == "How many months?"
+
+
+def test_short_follow_up_searches_with_the_last_question(pack):
+    from agent.model import Message
+
+    a, m = agent(pack, ["Simpler: keep a few months of costs [ch3.pptx, slide 2]"])
+    r = a.chat("Explain that more simply", history=[Message("user", "How big should an emergency fund be?"), Message("assistant", "x")])
+    assert r.kind == "answer" and "[ch3.pptx, slide 2]" in m.calls[0][-1].content
+
+
+def test_long_question_searches_on_its_own(pack):
+    from agent.model import Message
+
+    q = "What does home insurance cover for fire and theft?"
+    assert Agent._query(q, [Message("user", "How big should an emergency fund be?")]) == q
+
+
+def test_follow_up_sees_the_slides_the_last_answer_cited(pack):
+    from agent.model import Message
+
+    a, m = agent(pack, ["x [ch8.pptx, slide 4]"])
+    a.chat("why?", history=[Message("user", "How big should an emergency fund be?"),
+                            Message("assistant", "Home insurance covers fire [ch8.pptx, slide 4].")])
+    assert "[ch8.pptx, slide 4]" in m.calls[0][-1].content

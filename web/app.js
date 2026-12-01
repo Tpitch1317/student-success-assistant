@@ -23,28 +23,38 @@ function render(text) {
   }
   return (inList ? html + "</ul>" : html).replace(/\s*\[([^\[\]]+?, (?:slide|page) \d+)\]/g, "");
 }
-// One chip per deck: "Deck · slides 5, 9, 10, 18 +16 more" (full list on hover), so long summaries stay tidy.
+// One chip per deck: "Deck · slides 5, 9, 10, 18 +16 more", so long summaries stay tidy.
+// Each number opens that slide in the slide viewer; "+16 more" shows the rest.
 const SHOW_SLIDES = 4;
 function chips(cites) {
   if (!cites || !cites.length) return "";
   const decks = new Map();
   for (const c of cites) {
+    const raw = String(c).match(/^\[(.+), (slide|page) (\d+)\]$/);
     const m = prettyCite(c).match(/^(.*), (slide|page) (\d+)$/);
-    if (!m) { decks.set(c, { name: prettyCite(c), unit: "", nums: [] }); continue; }
-    const d = decks.get(m[1]) || { name: m[1], unit: m[2], nums: [] };
+    if (!m || !raw) { decks.set(c, { name: prettyCite(c), unit: "", nums: [] }); continue; }
+    const d = decks.get(m[1]) || { name: m[1], src: raw[1], unit: m[2], nums: [] };
     if (!d.nums.includes(Number(m[3]))) d.nums.push(Number(m[3]));
     decks.set(m[1], d);
   }
   const html = [...decks.values()].map((d) => {
     d.nums.sort((a, b) => a - b);
     if (!d.nums.length) return `<span class="ssa-cite">${esc(d.name)}</span>`;
-    const shown = d.nums.slice(0, SHOW_SLIDES).join(", ");
-    const more = d.nums.length > SHOW_SLIDES ? ` +${d.nums.length - SHOW_SLIDES} more` : "";
-    const label = `${d.name} · ${d.unit}${d.nums.length > 1 ? "s" : ""} ${shown}${more}`;
-    return `<span class="ssa-cite" title="${esc(`${d.name}, ${d.unit}s ${d.nums.join(", ")}`)}">${esc(label)}</span>`;
+    const btn = (n) => `<button type="button" class="cite-n" data-slide-src="${esc(d.src)}" data-slide-n="${n}" aria-label="Open ${esc(d.name)}, ${d.unit} ${n}">${n}</button>`;
+    const shown = d.nums.slice(0, SHOW_SLIDES).map(btn).join(", ");
+    const rest = d.nums.slice(SHOW_SLIDES);
+    const more = rest.length ? `<span class="cite-rest" hidden>, ${rest.map(btn).join(", ")}</span> <button type="button" class="cite-more" aria-label="Show ${rest.length} more ${d.unit}s">+${rest.length} more</button>` : "";
+    return `<span class="ssa-cite" title="Tap a number to open that ${d.unit}"><span>${esc(d.name)} · ${d.unit}${d.nums.length > 1 ? "s" : ""}</span> ${shown}${more}</span>`;
   }).join("");
   return `<div class="ssa-cites">${html}</div>`;
 }
+document.addEventListener("click", (e) => {
+  const more = e.target.closest(".cite-more");
+  if (!more) return;
+  const rest = more.previousElementSibling;
+  if (rest) rest.hidden = false;
+  more.remove();
+});
 
 async function api(path, body) {
   let opts = {};
@@ -66,7 +76,7 @@ async function apiDelete(path) {
 
 // ---------- panel ----------
 function openPanel(wide = false) {
-  panel.hidden = false;
+  if (panel.hidden) { panel.hidden = false; fx.panel(panel); }
   panel.classList.toggle("wide", wide);
   $("#openPanel").setAttribute("aria-expanded", "true");
 }
@@ -80,6 +90,7 @@ function say(who, html, kind = "answer") {
   div.innerHTML = html;
   log.appendChild(div);
   log.scrollTop = log.scrollHeight;
+  fx.msg(div);
   return div;
 }
 function thinking(label) {
@@ -93,7 +104,7 @@ function thinking(label) {
 
 async function run(label, fn) {
   const pending = thinking(label);
-  const buttons = [...document.querySelectorAll("#send, .ssa-quick button, .tile, [data-action='summarize']")];
+  const buttons = [...document.querySelectorAll("#send, .ssa-quick button, .tile, [data-action='summarize']")];  // includes follow-ups
   buttons.forEach((b) => (b.disabled = true));
   try { await fn(pending); }
   catch (e) { pending.replaceWith(say("bot", esc(e.message), "error")); }
@@ -105,8 +116,55 @@ function reply(pending, r) {
   return el;
 }
 
+// Under each answer: follow-ups (only on the latest answer, since they build on it) and a helpful / report row.
+const FOLLOW_UPS = [["Explain it more simply", "Explain that more simply."], ["Give me an example", "Give me an example from the slides."]];
+function answerExtras(el, question, r) {
+  el._fb = { question, answer: r.text, citations: r.citations || [] };
+  const follow = r.kind === "answer" ? `<div class="ssa-quick ssa-follow">${FOLLOW_UPS.map(([label, msg]) =>
+    `<button type="button" data-follow="${esc(msg)}">${label}</button>`).join("")}<button type="button" data-action="quiz" data-topic="${esc(question.slice(0, 100))}">Quiz me on this</button></div>` : "";
+  el.insertAdjacentHTML("afterend", `<div class="ssa-after">${follow}${fbButtons()}</div>`);
+  el.nextElementSibling._fb = el._fb;
+}
+const fbButtons = () => `<div class="fb-row"><span class="small muted">Was this useful?</span><button type="button" data-fb="helpful">Helpful</button><button type="button" data-fb="problem">Report a problem</button></div>`;
+let fbReasons = null;
+document.addEventListener("click", async (e) => {
+  const f = e.target.closest("[data-follow]");
+  if (f && !f.disabled) { ask(f.dataset.follow); return; }
+  const b = e.target.closest("[data-fb]");
+  if (!b) return;
+  const box = b.closest(".ssa-after"), row = b.closest(".fb-row"), fb = box && box._fb;
+  if (!fb) return;
+  const send = async (extra) => api("/api/feedback", { course_id: state.course, ...fb, ...extra });
+  const act = b.dataset.fb;
+  if (act === "helpful") {
+    row.innerHTML = '<span class="small muted" role="status">Thanks, noted.</span>';
+    send({ helpful: true }).catch(() => {});
+  } else if (act === "problem") {
+    fbReasons = fbReasons || await api("/api/feedback/reasons");
+    const name = `fbr${Date.now()}`;
+    row.outerHTML = `<form class="fb-form"><fieldset><legend class="small"><b>What's wrong with this answer?</b></legend>
+        ${Object.entries(fbReasons).map(([k, l], i) => `<label class="small"><input type="radio" name="${name}" value="${k}"${i ? "" : " required"}> ${esc(l)}</label>`).join("")}</fieldset>
+        <textarea class="ssa-input" rows="2" maxlength="500" placeholder="Optional: what should it have said?" aria-label="Optional note"></textarea>
+        <div class="fb-actions"><button type="button" class="ssa-btn ssa-btn--secondary ssa-btn--sm" data-fb="cancel">Cancel</button><button class="ssa-btn ssa-btn--primary ssa-btn--sm">Send report</button></div>
+        <p class="small muted">Saved on this computer for your instructor to review, with your question and this answer. Never sent to the AI.</p></form>`;
+    const form = box.querySelector(".fb-form");
+    form.querySelector("input").focus();
+    form.addEventListener("submit", async (ev) => {
+      ev.preventDefault();
+      const reason = form.querySelector("input:checked")?.value;
+      try {
+        await send({ helpful: false, reason, note: form.querySelector("textarea").value });
+        form.outerHTML = '<p class="small fb-done" role="status">Reported. Thank you. In the pilot, the instructor reviews these every week. You can always check the slide yourself with the numbered links above.</p>';
+      } catch (err) { form.querySelector(".fb-actions").insertAdjacentHTML("beforebegin", `<p class="small status-err">${esc(err.message)}</p>`); }
+    });
+  } else if (act === "cancel") {
+    b.closest(".fb-form").outerHTML = fbButtons();
+  }
+});
+
 async function ask(text) {
   openPanel();
+  log.querySelectorAll(".ssa-follow").forEach((x) => x.remove());  // follow-ups refer to the latest answer only
   say("student", render(text));
   await run("Thinking", async (pending) => {
     const r = await api("/api/chat", { course_id: state.course, message: text, history: state.history });
@@ -115,6 +173,7 @@ async function ask(text) {
       const tools = await toolsForText(text);
       if (tools.length) el.insertAdjacentHTML("beforeend", `<div class="tool-suggest small">Try it yourself: ${tools.map((t) => `<a href="#tools/${t.id}">${esc(t.title)}</a>`).join(" · ")}</div>`);
     }
+    if (r.kind === "answer" || r.kind === "not_covered") answerExtras(el, text, r);
     state.history.push({ role: "user", content: text }, { role: "assistant", content: r.text });
     state.history = state.history.slice(-6);
     refreshIfVisible();
@@ -196,7 +255,66 @@ async function quiz(topic) {
 
 // ---------- study sheet (a page in the main area, not a chat bubble) ----------
 const slideNo = (cite) => (String(cite).match(/(?:slide|page) (\d+)\]?$/) || [])[1] || "";
-const citeChip = (cite) => cite ? `<span class="sheet-cite" title="${esc(prettyCite(cite))}">${/page/.test(cite) ? "p." : "slide"} ${esc(slideNo(cite))}</span>` : "";
+const CITE_PARTS = /^\[(.+), (slide|page) (\d+)\]$/;
+// A citation badge that opens that slide in the slide viewer (plain text if it isn't a slide/page citation).
+function citeChip(cite) {
+  if (!cite) return "";
+  const m = String(cite).match(CITE_PARTS), label = `${/page/.test(cite) ? "p." : "slide"} ${esc(slideNo(cite))}`;
+  if (!m) return `<span class="sheet-cite" title="${esc(prettyCite(cite))}">${label}</span>`;
+  return `<button type="button" class="sheet-cite" data-slide-src="${esc(m[1])}" data-slide-n="${m[3]}" title="Open ${esc(prettyCite(cite))}" aria-label="Open ${esc(prettyCite(cite))}">${label}</button>`;
+}
+
+// ---------- slide viewer: opens the cited slide's text, tables, pictures and speaker notes ----------
+async function openSlide(source, n, returnFocus) {
+  let dlg = $("#slideDlg");
+  if (!dlg) {
+    document.body.insertAdjacentHTML("beforeend", `<dialog id="slideDlg" class="slide-dialog" aria-labelledby="slideDlgTitle"><div class="ssa-card slide-card" id="slideBody"></div></dialog>`);
+    dlg = $("#slideDlg");
+    dlg.addEventListener("click", (e) => { if (e.target === dlg) dlg.close(); });
+    dlg.addEventListener("keydown", (e) => {
+      if (e.key === "ArrowLeft" && dlg.dataset.n > 1) openSlide(dlg.dataset.src, +dlg.dataset.n - 1);
+      if (e.key === "ArrowRight" && +dlg.dataset.n < +dlg.dataset.total) openSlide(dlg.dataset.src, +dlg.dataset.n + 1);
+    });
+    dlg.addEventListener("close", () => { const r = dlg._return; if (r && r.isConnected) setTimeout(() => r.focus(), 0); });
+  }
+  if (returnFocus) dlg._return = returnFocus;
+  dlg.dataset.src = source; dlg.dataset.n = n;
+  const deck = (state.materials || []).find((x) => x.source === source);
+  const name = deck ? deck.title : prettyCite(`[${source}, slide 1]`).replace(/, slide 1$/, "");
+  const body = $("#slideBody");
+  body.innerHTML = `<p class="muted">Opening slide ${n}…</p>`;
+  if (!dlg.open) dlg.showModal();
+  let s;
+  try { s = await api(`/api/slide?${q(state.course)}&source=${encodeURIComponent(source)}&n=${n}`); }
+  catch (e) { body.innerHTML = `<p class="status-err">${esc(e.message)}</p><button class="ssa-btn ssa-btn--secondary ssa-btn--sm" data-close>Close</button>`; body.querySelector("[data-close]").addEventListener("click", () => dlg.close()); return; }
+  if (dlg.dataset.src !== source || +dlg.dataset.n !== n) return;  // a newer slide was asked for
+  dlg.dataset.total = s.total;
+  const unit = s.unit === "page" ? "Page" : "Slide";
+  const blocks = s.blocks.map((b) => b.type === "table"
+    ? `<div class="ttable-wrap"><table class="ssa-table slide-table"><tbody>${b.rows.map((r, i) => `<tr>${r.map((c) => (i ? `<td>${esc(c)}</td>` : `<th>${esc(c)}</th>`)).join("")}</tr>`).join("")}</tbody></table></div>`
+    : (b.lines.length > 1 ? `<ul>${b.lines.map((l) => `<li>${esc(l)}</li>`).join("")}</ul>` : `<p>${esc(b.lines[0])}</p>`)).join("");
+  const pics = Array.from({ length: s.images }, (_, i) => `<img src="/api/slide/image?${q(state.course)}&source=${encodeURIComponent(source)}&n=${n}&i=${i}" alt="Picture ${i + 1} from ${unit.toLowerCase()} ${n}" loading="lazy">`).join("");
+  body.innerHTML = `<div class="slide-top"><p class="eyebrow-sm">${esc(name)} · ${unit} ${n} of ${s.total}</p>
+      <button type="button" class="slide-x" data-close aria-label="Close">×</button></div>
+    <h3 id="slideDlgTitle" class="slide-heading" tabindex="-1">${esc(s.heading || `${unit} ${n}`)}</h3>
+    <div class="slide-content">${blocks || (pics ? "" : '<p class="muted">This slide has no text.</p>')}${pics ? `<div class="slide-pics">${pics}</div>` : ""}</div>
+    ${s.notes ? `<details class="slide-notes"><summary>Instructor's speaker notes</summary><p>${esc(s.notes).replace(/\n+/g, "</p><p>")}</p></details>` : ""}
+    <p class="muted small">The slide's text and pictures, taken from the course file. The layout and design aren't shown.</p>
+    <div class="slide-nav">
+      <button type="button" class="ssa-btn ssa-btn--secondary ssa-btn--sm" data-go="${n - 1}"${n <= 1 ? " disabled" : ""}>← ${unit} ${n - 1 || ""}</button>
+      <button type="button" class="ssa-btn ssa-btn--primary ssa-btn--sm" data-close>${sheetSource() ? "Back to the study sheet" : "Close"}</button>
+      <button type="button" class="ssa-btn ssa-btn--secondary ssa-btn--sm" data-go="${n + 1}"${n >= s.total ? " disabled" : ""}>${unit} ${n < s.total ? n + 1 : ""} →</button>
+    </div>`;
+  body.querySelectorAll("[data-close]").forEach((b) => b.addEventListener("click", () => dlg.close()));
+  body.querySelectorAll("[data-go]").forEach((b) => b.addEventListener("click", () => openSlide(source, +b.dataset.go)));
+  body.querySelector(".slide-heading").focus?.();
+}
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-slide-src]");
+  if (!b) return;
+  e.preventDefault();
+  openSlide(b.dataset.slideSrc, +b.dataset.slideN, b);
+});
 
 async function sheetView(source, refresh = false) {
   state.materials = state.materials || await api(`/api/materials?${q(state.course)}`);
@@ -222,13 +340,14 @@ async function sheetView(source, refresh = false) {
   const tryIt = deckTools.length ? `<section class="ssa-card try-it"><h3 class="ssa-card__title">Try it</h3><p class="muted small">Calculators that use this deck's numbers.</p>
     <div class="tiles">${deckTools.map((t) => `<a class="tile" href="#tools/${t.id}"><span class="tile__icon" aria-hidden="true">=</span><span><b>${esc(t.title)}</b><span>${esc(t.blurb)}</span></span></a>`).join("")}</div></section>` : "";
   const gaps = (qy.gaps || []).map(([a, b]) => (a === b ? `slide ${a}` : `slides ${a}–${b}`)).join(", ");
-  const sections = s.sections.map((sec, i) => `<section class="ssa-card sheet-section">
-      <div class="sheet-section__head"><span class="sheet-num">${i + 1}</span><h3>${esc(sec.title)}</h3>${sec.slides ? `<span class="ssa-badge ssa-badge--neutral">slides ${esc(sec.slides)}</span>` : ""}</div>
-      <ul class="sheet-points">${sec.points.map((p) => `<li>${esc(p.text)} ${citeChip(p.cite)}</li>`).join("")}</ul></section>`).join("");
-  const terms = s.terms.length ? `<section class="ssa-card"><h3 class="ssa-card__title">Key terms</h3><dl class="sheet-terms">${s.terms.map((t) =>
-      `<div><dt>${esc(t.term)} ${citeChip(t.cite)}</dt><dd>${esc(t.definition)}</dd></div>`).join("")}</dl></section>` : "";
-  const numbers = s.numbers.length ? `<section class="ssa-card"><h3 class="ssa-card__title">Numbers to remember</h3><ul class="sheet-numbers">${s.numbers.map((n) =>
-      `<li><span class="sheet-value${String(n.value).length > 22 ? " sheet-value--long" : ""}">${esc(n.value)}</span><span>${esc(n.meaning)} ${citeChip(n.cite)}</span></li>`).join("")}</ul></section>` : "";
+  const sections = s.sections.map((sec, i) => `<details class="ssa-card sheet-section sheet-fold">
+      <summary class="sheet-section__head"><span class="sheet-num">${i + 1}</span><span class="sheet-title"><h3>${esc(sec.title)}</h3><span class="sheet-meta">${sec.points.length} point${sec.points.length === 1 ? "" : "s"}${sec.slides ? ` · slides ${esc(sec.slides)}` : ""}</span></span><span class="sheet-chev" aria-hidden="true"></span></summary>
+      <ul class="sheet-points">${sec.points.map((p) => `<li>${esc(p.text)} ${citeChip(p.cite)}</li>`).join("")}</ul></details>`).join("");
+  const fold = (title, count, inner) => `<details class="ssa-card sheet-fold"><summary class="sheet-section__head"><span class="sheet-title"><h3>${title}</h3><span class="sheet-meta">${count} item${count === 1 ? "" : "s"}</span></span><span class="sheet-chev" aria-hidden="true"></span></summary>${inner}</details>`;
+  const terms = s.terms.length ? fold("Key terms", s.terms.length, `<dl class="sheet-terms">${s.terms.map((t) =>
+      `<div><dt>${esc(t.term)} ${citeChip(t.cite)}</dt><dd>${esc(t.definition)}</dd></div>`).join("")}</dl>`) : "";
+  const numbers = s.numbers.length ? fold("Numbers to remember", s.numbers.length, `<ul class="sheet-numbers">${s.numbers.map((n) =>
+      `<li><span class="sheet-value${String(n.value).length > 22 ? " sheet-value--long" : ""}">${esc(n.value)}</span><span>${esc(n.meaning)} ${citeChip(n.cite)}</span></li>`).join("")}</ul>`) : "";
   const questions = s.questions.length ? `<section class="ssa-card"><h3 class="ssa-card__title">Check yourself</h3>${s.questions.map((x, i) =>
       `<details class="sheet-q"><summary><b>${i + 1}.</b> ${esc(x.q)} <span class="sheet-show">Show answer</span></summary><p>${esc(x.a)} ${citeChip(x.cite)}</p></details>`).join("")}</section>` : "";
   view.innerHTML = `${back}<section class="sheet-head">
@@ -236,16 +355,133 @@ async function sheetView(source, refresh = false) {
       <p class="muted small">Fact-checked against the slides · covers ${qy.covered_pct ?? "?"}% of ${qy.content_slides ?? "?"} content slides · made ${esc(s.generated_at || "")}</p>
       <div class="row-between" style="justify-content:flex-start">
         <button class="ssa-btn ssa-btn--primary ssa-btn--sm" data-action="quiz" data-topic="${esc(title)}">Quiz me on this deck</button>
+        ${cardCount(s) ? `<a class="ssa-btn ssa-btn--secondary ssa-btn--sm" href="#cards/${encodeURIComponent(source)}">Flashcards (${cardCount(s)})</a>` : ""}
         <button class="ssa-btn ssa-btn--secondary ssa-btn--sm" id="sheetRegen">Regenerate</button>
         <button class="ssa-btn ssa-btn--secondary ssa-btn--sm" id="sheetPrint">Print</button>
+        <button class="ssa-btn ssa-btn--secondary ssa-btn--sm" id="sheetFold" aria-pressed="false">Open all sections</button>
       </div>
+      <p class="muted small">Tap a section to open it. Tap any slide badge to see that slide.</p>
       ${gaps ? `<div class="notice small">Not in this sheet: ${esc(gaps)}. These are often title, discussion or activity slides; glance at them to be sure nothing is missing.</div>` : ""}
     </section>
     <div class="sheet-layout"><div class="sheet-main">${sections}</div><div class="sheet-side">${tryIt}${numbers}${terms}</div></div>
     ${questions}`;
   $("#sheetRegen").addEventListener("click", () => sheetView(source, true));
   $("#sheetPrint").addEventListener("click", () => window.print());
+  const folds = () => [...document.querySelectorAll(".sheet-fold")];
+  const syncFold = () => { const all = folds().every((d) => d.open); $("#sheetFold").textContent = all ? "Close all sections" : "Open all sections"; $("#sheetFold").setAttribute("aria-pressed", String(all)); };
+  $("#sheetFold").addEventListener("click", () => { const open = !folds().every((d) => d.open); folds().forEach((d) => { d.open = open; }); syncFold(); });
+  folds().forEach((d) => d.addEventListener("toggle", syncFold));
 }
+// Printing a study sheet prints every section, open or not.
+window.addEventListener("beforeprint", () => document.querySelectorAll(".sheet-fold").forEach((d) => { d.dataset.wasOpen = d.open; d.open = true; }));
+window.addEventListener("afterprint", () => document.querySelectorAll(".sheet-fold").forEach((d) => { d.open = d.dataset.wasOpen === "true"; }));
+
+// ---------- flashcards: the study sheet's terms, numbers and questions. No AI, nothing saved. ----------
+const cardsSource = () => (location.hash.startsWith("#cards/") ? decodeURIComponent(location.hash.slice(7)) : null);
+const CARD_KINDS = { all: "All", terms: "Terms", numbers: "Numbers", questions: "Questions" };
+function shuffle(xs) { const a = [...xs]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+function sheetCards(s) {
+  return [
+    ...s.terms.map((t) => ({ kind: "terms", label: "Key term", front: t.term, ask: "What does it mean?", back: t.definition, cite: t.cite })),
+    ...s.numbers.map((n) => ({ kind: "numbers", label: "Number to remember", front: n.meaning, ask: "What's the number?", back: n.value, cite: n.cite })),
+    ...s.questions.map((x) => ({ kind: "questions", label: "Check yourself", front: x.q, ask: "", back: x.a, cite: x.cite })),
+  ].map((c, id) => ({ ...c, id }));
+}
+const cardCount = (s) => s.terms.length + s.numbers.length + s.questions.length;
+
+async function cardsView(source) {
+  state.materials = state.materials || await api(`/api/materials?${q(state.course)}`);
+  const m = state.materials.find((x) => x.source === source);
+  const title = m ? m.title : source, sheetHref = `#sheet/${encodeURIComponent(source)}`;
+  const back = `<p class="small"><a href="${sheetHref}">← Back to the study sheet</a></p>`;
+  if (m && !m.sheet_ready) {
+    view.innerHTML = `${back}<section class="ssa-card"><h2 class="ssa-card__title">${esc(title)}</h2>
+      <p class="muted">Flashcards are made from this deck's study sheet, which hasn't been built yet. It takes about a minute the first time.</p>
+      <a class="ssa-btn ssa-btn--primary ssa-btn--sm" href="${sheetHref}">Build the study sheet</a></section>`;
+    return;
+  }
+  view.innerHTML = `${back}<p class="muted">Loading flashcards…</p>`;
+  const s = await api(`/api/studysheet?${q(state.course)}&source=${encodeURIComponent(source)}`);
+  if (cardsSource() !== source) return;
+  const all = sheetCards(s);
+  const counts = Object.fromEntries(Object.keys(CARD_KINDS).map((k) => [k, k === "all" ? all.length : all.filter((c) => c.kind === k).length]));
+  const st = { kind: "all", queue: [], total: 0, flipped: false, tries: {}, missed: new Set(), firstTry: 0 };
+  const start = (cards) => Object.assign(st, { queue: shuffle(cards), total: cards.length, flipped: false, tries: {}, missed: new Set(), firstTry: 0 });
+
+  view.innerHTML = `${back}<section class="sheet-head">
+      <p class="eyebrow-sm">Flashcards</p><h2>${esc(title)}</h2>
+      <p class="muted small">Made from the fact-checked study sheet, so every card links to its slide. No AI, and nothing is saved.</p>
+      <div class="cal-seg" role="group" aria-label="Which cards">${Object.entries(CARD_KINDS).filter(([k]) => counts[k]).map(([k, l]) =>
+        `<button data-kind="${k}" aria-pressed="${k === "all"}">${l} (${counts[k]})</button>`).join("")}</div>
+    </section><div id="fc" class="fc"></div>`;
+  const box = $("#fc");
+
+  function render(focus = true, turned = false) {
+    if (!st.queue.length) return summary();
+    const c = st.queue[0], done = st.total - new Set(st.queue.map((x) => x.id)).size;
+    box.innerHTML = `<div class="fc-progress"><span>Card ${done + 1} of ${st.total}</span><span>${st.firstTry} right first time${st.missed.size ? ` · ${st.missed.size} to practise` : ""}</span></div>
+      <div class="fc-bar" role="progressbar" aria-label="Cards done" aria-valuemin="0" aria-valuemax="${st.total}" aria-valuenow="${done}"><i style="width:${(done / st.total) * 100}%"></i></div>
+      <button type="button" class="fc-card${st.flipped ? " is-flipped" : ""}" id="fcCard" aria-describedby="fcHint">
+        <span class="fc-label">${esc(c.label)}</span>
+        <span class="fc-front">${esc(c.front)}</span>
+        ${st.flipped ? `<span class="fc-back">${esc(c.back)}</span>` : c.ask ? `<span class="fc-ask">${esc(c.ask)}</span>` : ""}
+        <span class="fc-tap">${st.flipped ? "Tap to see the question again" : "Tap or press Space to show the answer"}</span>
+      </button>
+      <div class="fc-actions">${st.flipped
+        ? `<span class="fc-cite">${citeChip(c.cite)}</span><button type="button" class="ssa-btn ssa-btn--secondary" data-fc="again">Again <kbd>1</kbd></button><button type="button" class="ssa-btn ssa-btn--primary" data-fc="got">Got it <kbd>2</kbd></button>`
+        : `<button type="button" class="ssa-btn ssa-btn--primary" data-fc="flip">Show answer</button>`}</div>
+      <p class="muted small" id="fcHint">Say the answer to yourself first, then check. "Again" brings the card back a few cards later.</p>`;
+    if (focus) $(st.flipped ? '[data-fc="got"]' : "#fcCard", box).focus();
+    if (turned) fx.flip($("#fcCard", box)); else fx.msg($("#fcCard", box));
+  }
+  function answer(got) {
+    const c = st.queue.shift();
+    st.tries[c.id] = (st.tries[c.id] || 0) + 1;
+    if (got) { if (st.tries[c.id] === 1) st.firstTry++; }
+    else { st.missed.add(c.id); st.queue.splice(Math.min(3, st.queue.length), 0, c); }
+    st.flipped = false;
+    render();
+  }
+  function summary() {
+    const missed = all.filter((c) => st.missed.has(c.id));
+    box.innerHTML = `<section class="ssa-card fc-done">
+        <h3 class="ssa-card__title">Done: ${st.total} card${st.total === 1 ? "" : "s"}</h3>
+        <p><span class="stat">${st.firstTry}</span> right first time${missed.length ? `, ${missed.length} needed another go.` : ". Nice work."}</p>
+        ${missed.length ? `<h4 class="tsub">Review these</h4><ul class="fc-missed">${missed.map((c) => `<li><b>${esc(c.front)}</b><span>${esc(c.back)} ${citeChip(c.cite)}</span></li>`).join("")}</ul>` : ""}
+        <div class="row-between" style="justify-content:flex-start">
+          ${missed.length ? `<button type="button" class="ssa-btn ssa-btn--primary ssa-btn--sm" data-fc="missed">Practise the ${missed.length} I missed</button>` : ""}
+          <button type="button" class="ssa-btn ssa-btn--${missed.length ? "secondary" : "primary"} ssa-btn--sm" data-fc="restart">Start again</button>
+          <button type="button" class="ssa-btn ssa-btn--secondary ssa-btn--sm" data-action="quiz" data-topic="${esc(title)}">Quiz me on this deck</button>
+          <a class="ssa-btn ssa-btn--secondary ssa-btn--sm" href="${sheetHref}">Back to the study sheet</a>
+        </div></section>`;
+    $("[data-fc]", box)?.focus();
+  }
+  const pick = () => all.filter((c) => st.kind === "all" || c.kind === st.kind);
+  box.addEventListener("click", (e) => {
+    if (e.target.closest("[data-slide-src]")) return;
+    const b = e.target.closest("[data-fc], #fcCard");
+    if (!b) return;
+    const act = b.id === "fcCard" ? "flip" : b.dataset.fc;
+    if (act === "flip") { st.flipped = !st.flipped; render(true, true); }
+    else if (act === "again" || act === "got") answer(act === "got");
+    else if (act === "missed") { start(all.filter((c) => st.missed.has(c.id))); render(); }
+    else if (act === "restart") { start(pick()); render(); }
+  });
+  view.querySelectorAll("[data-kind]").forEach((b) => b.addEventListener("click", () => {
+    st.kind = b.dataset.kind;
+    view.querySelectorAll("[data-kind]").forEach((x) => x.setAttribute("aria-pressed", x === b));
+    start(pick()); render(false);
+  }));
+  view._cardKeys = (e) => {
+    const el = e.target instanceof Element ? e.target : document.body;
+    if (el.closest("input, textarea, select, dialog") || e.metaKey || e.ctrlKey || e.altKey) return;
+    if (!st.queue.length) return;
+    if ((e.key === " " || e.key === "Enter") && !el.closest("button, a")) { e.preventDefault(); st.flipped = !st.flipped; render(true, true); }
+    else if (st.flipped && (e.key === "1" || e.key === "2")) { e.preventDefault(); answer(e.key === "2"); }
+  };
+  start(pick()); render(false);
+}
+document.addEventListener("keydown", (e) => { if (cardsSource() && view._cardKeys) view._cardKeys(e); });
 
 document.addEventListener("click", (e) => {
   const a = e.target.closest("[data-action]");
@@ -255,21 +491,31 @@ document.addEventListener("click", (e) => {
   else if (act === "quiz") quizPrompt(a.dataset.topic || "");
   else if (act === "ask") ask(a.dataset.text);
   else if (act === "summarize") location.hash = "sheet/" + encodeURIComponent(a.dataset.source);
+  else if (act === "focus-ask") { openPanel(); $("#msg").focus(); }
 });
+document.addEventListener("click", (e) => { const g = e.target.closest("[data-go]"); if (g) location.hash = g.dataset.go; });
 
 // ---------- views ----------
 const views = { home: homeView, content: contentView, tools: () => toolsView(), calendar: calendarView, grades: gradesView };
 const sheetSource = () => (location.hash.startsWith("#sheet/") ? decodeURIComponent(location.hash.slice(7)) : null);
-function currentTab() { return sheetSource() ? "content" : location.hash.startsWith("#tools/") ? "tools" : (location.hash.slice(1) in views) ? location.hash.slice(1) : "home"; }
+function currentTab() { return sheetSource() || cardsSource() ? "content" : location.hash.startsWith("#tools/") ? "tools" : (location.hash.slice(1) in views) ? location.hash.slice(1) : "home"; }
 
-async function route() {
+async function route(soft) {
+  soft = soft === true;  // a refresh of the same page (after a quiz): no motion, no scroll jump
   const tab = currentTab();
   document.querySelectorAll(".ssa-tabs a").forEach((a) => { if (a.dataset.tab === tab) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); });
   if (!state.course) return;
-  try { await (sheetSource() ? sheetView(sheetSource()) : views[tab]()); } catch (e) { view.innerHTML = `<div class="ssa-card">${esc(e.message)}</div>`; }
+  fx.tabs($(".ssa-tabs"));
+  try { await (sheetSource() ? sheetView(sheetSource()) : cardsSource() ? cardsView(cardsSource()) : views[tab]()); } catch (e) { view.innerHTML = `<div class="ssa-card">${esc(e.message)}</div>`; }
+  // A new page starts at its top (the tabs stay pinned), not wherever the last page was scrolled to.
+  const navTop = $(".ssa-tabs").offsetTop;
+  if (!soft && window.scrollY > navTop) window.scrollTo({ top: navTop, behavior: "instant" });
+  if (!soft) { fx.page(view); fx.reveal(view, ".deck-group, .ssa-card, .tool-card"); }
+  fx.lift(view);
 }
+window.addEventListener("resize", () => fx.tabs($(".ssa-tabs"), true));
 window.addEventListener("hashchange", route);
-function refreshIfVisible() { if (["home", "grades"].includes(currentTab())) route(); }
+function refreshIfVisible() { if (["home", "grades"].includes(currentTab())) route(true); }
 
 function deadlineRow(d) {
   const badge = d.kind === "assignment" ? '<span class="ssa-badge ssa-badge--assignment">Assignment</span>'
@@ -285,35 +531,102 @@ function graceOpen(note, todayIso) {
   return new Date(new Date(todayIso).getFullYear(), mon, Number(m[2])) >= new Date(todayIso);
 }
 
+// Small line icons for the home tiles (decorative; each tile also has a text label).
+const ICON = {
+  ask: '<path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/>',
+  plan: '<rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4M8 14h3"/>',
+  quiz: '<circle cx="12" cy="12" r="8.5"/><path d="m8.5 12.2 2.4 2.4 4.8-5"/>',
+  cards: '<rect x="3" y="7" width="13" height="13" rx="2"/><path d="M8 4h11a2 2 0 0 1 2 2v11"/>',
+  tools: '<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8M8 11h2M12 11h2M8 15h2M12 15h2M16 11v4"/>',
+  sheet: '<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 12h7M9 16h5"/>',
+};
+const icon = (k) => `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">${ICON[k]}</svg>`;
+const classTitle = (d) => d.title.replace(/^Class:\s*/, "");
+// Dates are the student's local dates: in the evening in Ontario, UTC is already tomorrow.
+const localIso = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+const daysUntil = (iso) => Math.round((new Date(iso + "T12:00:00") - new Date(localIso() + "T12:00:00")) / 864e5);
+const whenLabel = (n) => (n === 0 ? "Today" : n === 1 ? "Tomorrow" : n === -1 ? "Yesterday" : n < 0 ? `${-n} days ago` : `In ${n} days`);
+
+// The course banner's right side: the next class and how far through the term you are.
+function heroSide() {
+  const classes = state.deadlines.filter((d) => d.kind === "class");
+  if (!classes.length) return "";
+  const done = classes.filter((d) => d.past).length, pct = Math.round((100 * done) / classes.length);
+  const next = state.deadlines.find((d) => !d.past && d.kind === "class");
+  return `${next ? `<a class="hero-next lift" href="#content"><span class="hero-next__label">Next class · ${whenLabel(daysUntil(next.date))}</span>
+      <b>${esc(fmtDate(next.date))}</b><span>${esc(classTitle(next))}</span></a>` : ""}
+    <div class="hero-ring" role="img" aria-label="${done} of ${classes.length} classes done">
+      <svg viewBox="0 0 64 64"><circle class="ring-bg" cx="32" cy="32" r="27"/><circle class="ring-fg" cx="32" cy="32" r="27"/></svg>
+      <span><b data-count="${pct}" data-suffix="%">${pct}%</b><small>of term</small></span></div>`;
+}
+function paintHero() {
+  const side = $("#heroSide");
+  side.innerHTML = heroSide();
+  const classes = state.deadlines.filter((d) => d.kind === "class");
+  if (!classes.length) return;
+  fx.ring(side.querySelector(".ring-fg"), classes.filter((d) => d.past).length / classes.length);
+  fx.count(side.querySelector("[data-count]"));
+  fx.lift(side);
+}
+
 async function homeView() {
-  const progress = await api(`/api/progress?${q(state.course)}`);
-  state.consent = progress.consent;
+  const [progress, mats] = await Promise.all([api(`/api/progress?${q(state.course)}`), state.materials || api(`/api/materials?${q(state.course)}`)]);
+  state.consent = progress.consent; state.materials = mats;
   const today = new Date(); const horizon = new Date(); horizon.setDate(today.getDate() + 21);
-  const todayIso = today.toISOString().slice(0, 10);
+  const todayIso = localIso(today);
   const upcoming = state.deadlines.filter((d) => !d.past && new Date(d.date) <= horizon);
   const grace = state.deadlines.filter((d) => d.past && d.note && graceOpen(d.note, todayIso));
-  const classes = state.deadlines.filter((d) => d.kind === "class");
-  const done = classes.filter((d) => d.past).length;
-  const pct = classes.length ? Math.round((100 * done) / classes.length) : 0;
   const nextClass = state.deadlines.find((d) => !d.past && d.kind === "class");
+  const lastClass = [...state.deadlines].reverse().find((d) => d.past && d.kind === "class");
+  const hour = today.getHours(), hello = hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
+
+  // Decks for the next class (and the last one, to catch up); for a student's own course, its first few files.
+  const decksFor = (d) => (d ? mats.filter((m) => m.week === d.date && m.readable) : []);
+  const focus = state.uploaded ? mats.filter((m) => m.readable).slice(0, 3) : decksFor(nextClass);
+  const catchUp = state.uploaded ? [] : decksFor(lastClass).filter((m) => !focus.includes(m)).slice(0, 1);
+  const deckRow = (m, tag) => `<li class="deck-row">
+      <span class="deck-row__icon">${icon("sheet")}</span>
+      <span class="deck-row__main"><b>${esc(m.title)}</b><span class="muted small">${tag ? `${tag} · ` : ""}${m.slides} ${/\.pptx$/i.test(m.source) ? "slides" : "sections"}${m.sheet_ready ? " · study sheet ready" : ""}</span></span>
+      <span class="deck-row__actions">
+        <button class="ssa-btn ssa-btn--primary ssa-btn--sm" data-action="summarize" data-source="${esc(m.source)}">Study sheet</button>
+        ${m.sheet_ready ? `<a class="ssa-btn ssa-btn--secondary ssa-btn--sm" href="#cards/${encodeURIComponent(m.source)}">Flashcards</a>` : ""}
+        <button class="ssa-btn ssa-btn--secondary ssa-btn--sm" data-action="quiz" data-topic="${esc(m.title)}">Quiz me</button>
+      </span></li>`;
+  const focusCard = focus.length || catchUp.length ? `<section class="ssa-card home-focus">
+      <p class="eyebrow-sm">${state.uploaded ? "Your files" : nextClass ? `Get ready for ${esc(fmtDate(nextClass.date))}` : "Study"}</p>
+      <h2 class="home-focus__title">${state.uploaded ? "Pick up where you left off" : nextClass ? esc(classTitle(nextClass)) : "Review the course"}</h2>
+      <ul class="deck-rows">${focus.map((m) => deckRow(m, state.uploaded ? "" : "Next class")).join("")}${catchUp.map((m) => deckRow(m, "Last class")).join("")}</ul>
+      <a class="small" href="#content">All course content →</a></section>` : "";
+
+  const tile = (k, title, sub, attrs) => `<button class="bento__tile lift" ${attrs}><span class="bento__icon">${icon(k)}</span><b>${title}</b><span>${sub}</span></button>`;
+  const firstSheet = focus.find((m) => m.sheet_ready) || mats.find((m) => m.sheet_ready);
+  const bento = `<section class="bento" aria-label="Study tools">
+      ${tile("ask", "Ask a question", "Answers from the slides, with sources", 'data-action="focus-ask"')}
+      ${tile("plan", "Build my study plan", "From the real course calendar", 'data-action="plan"')}
+      ${tile("quiz", "Practice quiz", "5 questions, not graded", 'data-action="quiz"')}
+      ${firstSheet ? tile("cards", "Flashcards", esc(firstSheet.title), `data-go="#cards/${encodeURIComponent(firstSheet.source)}"`) : ""}
+      ${state.uploaded ? "" : tile("tools", "Calculators", "Try the numbers yourself", 'data-go="#tools"')}
+    </section>`;
+
   const studied = !progress.consent
-    ? `<p class="muted small">Memory is off, so practice isn't tracked yet. <a href="#grades">Turn on memory</a></p>`
-    : `<div class="stat-row"><div><span class="stat">${progress.topics.length}</span><span class="stat-label">topics studied</span></div><div><span class="stat">${progress.quizzes.length}</span><span class="stat-label">practice quizzes</span></div></div>
-       ${progress.weak_topics.length ? `<p class="small">Review first: ${progress.weak_topics.map((t) => `<span class="ssa-badge ssa-badge--neutral">${esc(t)}</span>`).join(" ")}</p>` : '<p class="muted small">No weak topics. Keep it up.</p>'}`;
-  view.innerHTML = `<div class="grid">
-    <section class="ssa-card"><h2 class="ssa-card__title">Coming up</h2>
-      <ul class="ssa-list">${[...grace, ...upcoming].map(deadlineRow).join("") || '<li class="ssa-row muted">Nothing in the next 3 weeks.</li>'}</ul>
-      <p class="small"><a href="#calendar">Full calendar</a></p></section>
-    <section class="ssa-card"><h2 class="ssa-card__title">Your progress</h2>
-      <p class="small muted" style="margin:0 0 6px">Term: ${done} of ${classes.length} classes done</p>
-      <div class="ssa-progress" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100" aria-label="Term progress"><span style="width:${pct}%"></span></div>
-      <div style="margin-top:16px">${studied}</div></section>
-    <section class="ssa-card"><h2 class="ssa-card__title">Study with your assistant</h2>
-      <div class="tiles">
-        <button class="tile" data-action="plan"><span class="tile__icon" aria-hidden="true">1</span><span><b>Build my study plan</b><span>From the course schedule</span></span></button>
-        <button class="tile" data-action="quiz"><span class="tile__icon" aria-hidden="true">2</span><span><b>Practice quiz</b><span>5 questions from the slides, not graded</span></span></button>
-        ${nextClass ? `<button class="tile" data-action="ask" data-text="${esc(`What are the key ideas I should know for this class: ${nextClass.title.replace(/^Class:\s*/, "")}?`)}"><span class="tile__icon" aria-hidden="true">3</span><span><b>Prepare for the next class</b><span>${esc(fmtDate(nextClass.date))}: ${esc(nextClass.title.replace(/^Class:\s*/, ""))}</span></span></button>` : ""}
-      </div></section></div>`;
+    ? `<p class="muted small">Memory is off, so practice isn't tracked. Turn it on to see your quiz scores and the topics to review first.</p><a class="ssa-btn ssa-btn--secondary ssa-btn--sm" href="#grades">Turn on memory</a>`
+    : `<div class="stat-row"><div><span class="stat" data-count="${progress.topics.length}">${progress.topics.length}</span><span class="stat-label">topics studied</span></div><div><span class="stat" data-count="${progress.quizzes.length}">${progress.quizzes.length}</span><span class="stat-label">practice quizzes</span></div></div>
+       ${progress.weak_topics.length ? `<p class="small">Review first: ${progress.weak_topics.map((t) => `<button class="ssa-badge ssa-badge--neutral badge-btn" data-action="quiz" data-topic="${esc(t)}">${esc(t)}</button>`).join(" ")}</p>` : '<p class="muted small">No weak topics. Keep it up.</p>'}`;
+
+  view.innerHTML = `<section class="home-hello">
+      <p class="eyebrow-sm">${esc(today.toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" }))}</p>
+      <h2>${hello}.</h2>
+      <p class="muted">${nextClass ? `Next class is ${daysUntil(nextClass.date) === 0 ? "today" : esc(fmtDate(nextClass.date))}: ${esc(classTitle(nextClass))}.` : state.uploaded ? "Ask about your files, or open a study sheet." : "Classes are over. Time to review for the final."}</p>
+    </section>
+    <div class="home-grid">
+      ${focusCard}
+      <section class="ssa-card home-upcoming"><h2 class="ssa-card__title">Coming up</h2>
+        <ul class="ssa-list timeline">${[...grace, ...upcoming].map(deadlineRow).join("") || '<li class="ssa-row muted">Nothing in the next 3 weeks.</li>'}</ul>
+        <a class="small" href="#calendar">Full calendar →</a></section>
+      ${bento}
+      <section class="ssa-card home-progress"><h2 class="ssa-card__title">Your practice</h2>${studied}</section>
+    </div>`;
+  view.querySelectorAll(".home-progress [data-count]").forEach(fx.count);
 }
 
 async function contentView() {
@@ -325,13 +638,14 @@ async function contentView() {
   const topicOf = (iso) => { const d = (state.deadlines || []).find((x) => x.kind === "class" && x.date === iso); return d ? d.title.replace(/^Class:\s*/, "") : ""; };
   const nextClass = (state.deadlines || []).find((x) => x.kind === "class" && !x.past);
   const kindOf = (m) => (m.week ? "lecture" : isText(m) ? "textbook" : "document");
-  const card = (m) => `<article class="deck-card${nextClass && m.week === nextClass.date ? " deck-card--now" : ""}" data-kind="${kindOf(m)}" data-ready="${m.sheet_ready}" data-text="${esc((m.title + " " + topicOf(m.week)).toLowerCase())}">
+  const card = (m) => `<article class="deck-card lift${nextClass && m.week === nextClass.date ? " deck-card--now" : ""}" data-kind="${kindOf(m)}" data-ready="${m.sheet_ready}" data-text="${esc((m.title + " " + topicOf(m.week)).toLowerCase())}">
       <h4 class="deck-card__title">${esc(m.title)}</h4>
       <p class="deck-card__meta">${m.readable ? `${m.slides} ${unit(m)}` : "No readable text (scanned or image-only)"}</p>
       ${m.sheet_ready ? '<span class="ssa-badge ssa-badge--correct">✓ Sheet ready</span>' : ""}
       ${m.readable ? `<div class="deck-card__actions">
         <button class="ssa-btn ssa-btn--primary ssa-btn--sm" data-action="summarize" data-source="${esc(m.source)}" data-title="${esc(m.title)}">Study sheet</button>
-        <button class="ssa-btn ssa-btn--secondary ssa-btn--sm" data-action="quiz" data-topic="${esc(m.title)}">Quiz me</button></div>` : ""}
+        <button class="ssa-btn ssa-btn--secondary ssa-btn--sm" data-action="quiz" data-topic="${esc(m.title)}">Quiz me</button>
+        ${m.sheet_ready ? `<a class="ssa-btn ssa-btn--secondary ssa-btn--sm" href="#cards/${encodeURIComponent(m.source)}">Flashcards</a>` : ""}</div>` : ""}
     </article>`;
   const group = (title, sub, items, opts = {}) => items.length ? `<section class="deck-group" ${opts.attr || ""}>
       <div class="deck-group__head"><h3>${esc(title)}</h3>${sub ? `<span class="muted small">${esc(sub)}</span>` : ""}${opts.badge || ""}</div>
@@ -648,8 +962,11 @@ async function switchCourse(id) {
   const [info, dl] = await Promise.all([api(`/api/course?${q(id)}`), api(`/api/deadlines?${q(id)}&all=true`)]);
   state.deadlines = dl;
   state.uploaded = !!info.uploaded;
-  $("#courseName").textContent = info.name;
+  const parts = info.name.match(/^([^:]{2,24}):\s*(.+?)\s*(?:\(([^()]*)\))?$/);
+  $("#courseCode").textContent = parts ? [parts[1], parts[3]].filter(Boolean).join(" · ") : (state.uploaded ? "Your course" : "");
+  $("#courseName").textContent = parts ? parts[2] : info.name;
   $("#instructor").textContent = info.instructor ? `Instructor: ${info.instructor}` : "";
+  paintHero();
   say("bot", render("Hi! Ask me anything about this course and I'll answer from the slides, with sources. I can also build your study plan or a quick practice quiz. I never complete graded work."));
   route();
 }

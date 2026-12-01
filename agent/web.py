@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Callable
 
 from fastapi import FastAPI, File, HTTPException, UploadFile
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
@@ -21,8 +21,10 @@ from agent.deadlines import load_deadlines
 from agent.ingest import COURSES_ROOT
 from agent.memory import Memory
 from agent.model import Message, Model, ModelError, get_model, get_study_model
+from agent.slides import slide_detail, slide_image
 from agent.studysheet import SheetError, deck_chunks
 from agent.events import EventError, PersonalEvents
+from agent.feedback import REASONS, FeedbackError, record as record_feedback, summary as feedback_summary
 from agent.retrieve import WEAK_SCORE
 from agent.uploads import MAX_FILE_BYTES, NotEditable, UploadError, add_materials, create_course, delete_course
 
@@ -52,6 +54,16 @@ class QuizResultIn(BaseModel):
 class SummarizeIn(BaseModel):
     course_id: str
     source: str
+
+
+class FeedbackIn(BaseModel):
+    course_id: str
+    helpful: bool
+    question: str = ""
+    answer: str = ""
+    citations: list[str] = []
+    reason: str = ""
+    note: str = ""
 
 
 class CourseIn(BaseModel):
@@ -149,6 +161,24 @@ def create_app(model_factory: Callable[[], Model] = get_model, root: Path = COUR
         Memory(body.course_id, root=app.state.root).record_quiz(body.topic[:100], body.correct, body.total)
         return {"ok": True}
 
+    @app.get("/api/feedback/reasons")
+    def feedback_reasons():
+        return REASONS
+
+    @app.post("/api/feedback", status_code=201)
+    def feedback(body: FeedbackIn):
+        check_course(body.course_id)
+        try:
+            record_feedback(body.course_id, helpful=body.helpful, question=body.question, answer=body.answer,
+                            citations=body.citations, reason=body.reason, note=body.note, root=app.state.root)
+        except FeedbackError as e:
+            raise HTTPException(400, str(e))
+        return {"ok": True}
+
+    @app.get("/api/feedback/summary")
+    def feedback_summary_route(course_id: str):
+        return feedback_summary(check_course(course_id), root=app.state.root)
+
     @app.get("/api/plan")
     def plan(course_id: str):
         check_course(course_id)
@@ -245,6 +275,36 @@ def create_app(model_factory: Callable[[], Model] = get_model, root: Path = COUR
     def materials(course_id: str):
         return static_agent(check_course(course_id)).materials()
 
+    def material_path(course_id: str, source: str) -> Path | None:
+        # Only an exact file name from this course's materials folder (no paths), so nothing else on disk is reachable.
+        folder = app.state.root / course_id / "materials"
+        names = {p.name for p in folder.iterdir() if p.is_file()} if folder.exists() else set()
+        return folder / source if source in names else None
+
+    @app.get("/api/slide")
+    def slide(course_id: str, source: str, n: int):
+        agent = static_agent(check_course(course_id))
+        path = material_path(course_id, source)
+        if path is None and not deck_chunks(agent.chunks, source):
+            raise HTTPException(404, "That file isn't in this course's materials.")
+        try:
+            return {"source": source, **slide_detail(path, agent.chunks, source, n)}
+        except IndexError:
+            raise HTTPException(404, f"There's no slide {n} in that file.")
+
+    @app.get("/api/slide/image")
+    def slide_picture(course_id: str, source: str, n: int, i: int):
+        path = material_path(check_course(course_id), source)
+        if path is None or path.suffix.lower() != ".pptx":
+            raise HTTPException(404, "No picture there.")
+        try:
+            blob, kind = slide_image(path, n, i)
+        except IndexError:
+            raise HTTPException(404, "No picture there.")
+        if not kind.startswith("image/") or "svg" in kind:
+            raise HTTPException(415, "That picture type can't be shown.")
+        return Response(blob, media_type=kind, headers={"Cache-Control": "private, max-age=3600", "X-Content-Type-Options": "nosniff"})
+
     @app.get("/api/studysheet")
     def studysheet(course_id: str, source: str, refresh: bool = False):
         agent = get_agent(course_id)
@@ -285,7 +345,8 @@ def create_app(model_factory: Callable[[], Model] = get_model, root: Path = COUR
 
     @app.get("/")
     def index():
-        return FileResponse(WEB_DIR / "index.html")
+        # Always check for a newer page, so a changed app is never hidden behind a cached copy.
+        return FileResponse(WEB_DIR / "index.html", headers={"Cache-Control": "no-cache"})
 
     app.mount("/static", StaticFiles(directory=WEB_DIR), name="static")
     return app
