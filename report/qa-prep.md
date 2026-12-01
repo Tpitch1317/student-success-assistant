@@ -25,7 +25,7 @@ If you don't know: *"I don't know, but what I can tell you is… I'll check and 
 - That's why the checks are code, not instructions: a cited slide must exist, numbers must appear on that slide, and with no matching slides it says "not covered" instead of guessing.
 - Every fact links to its slide, so a student can check the instructor's own words in one tap.
 - Testing found a real miss: searching "stocks" didn't find slides that said "stock". I fixed it and re-ran all 31 tests.
-- In the pilot, students could report a wrong answer, and we'd count reports every week.
+- Every answer has a **Report a problem** button. Reports stay on the computer for the instructor, and one command counts them by week, which is the pilot's stop rule.
 
 ## 3. "What does it cost?"
 

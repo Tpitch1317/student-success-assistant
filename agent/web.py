@@ -345,7 +345,8 @@ def create_app(model_factory: Callable[[], Model] = get_model, root: Path = COUR
 
     @app.get("/")
     def index():
-        return FileResponse(WEB_DIR / "index.html")
+        # Always check for a newer page, so a changed app is never hidden behind a cached copy.
+        return FileResponse(WEB_DIR / "index.html", headers={"Cache-Control": "no-cache"})
 
     app.mount("/static", StaticFiles(directory=WEB_DIR), name="static")
     return app

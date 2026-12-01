@@ -417,7 +417,7 @@ async function toolsView() {
   view.innerHTML = `<section class="sheet-head"><p class="eyebrow-sm">Learning tools</p><h2>Try the numbers yourself</h2>
       <p class="muted small">${d.tools.length} calculators and charts built from this course's slides. Each starts with the instructor's own example, so you can check it against the lecture, then change the inputs.</p>${toolLabel(d)}</section>
     ${d.groups.map((g, gi) => `<h3 class="group-title">${esc(g)}</h3><div class="tool-grid">${d.tools.filter((t) => t.group === gi && TOOLS[t.id]).map((t) =>
-      `<a class="tool-card" href="#tools/${t.id}"><b>${esc(t.title)}</b><span>${esc(t.blurb)}</span></a>`).join("")}</div>`).join("")}`;
+      `<a class="tool-card lift" href="#tools/${t.id}"><b>${esc(t.title)}</b><span>${esc(t.blurb)}</span></a>`).join("")}</div>`).join("")}`;
 }
 
 // ---------- inputs: plain fields, editable lists, and the "Rules and assumptions" section ----------
