@@ -33,7 +33,9 @@ the GitHub repository.
   which slides are being read. A conversation's first question asked again gets the same checked answer instantly
   from `courses/<id>/answer_cache.json` (git-ignored; labelled "Saved answer"); follow-ups, questions about
   dates, and students with memory on always get a fresh answer, and the cache empties when the course files,
-  rules or persona change. Tests and evals never use it.
+  rules or persona change. Tests and evals never use it. Set `ANSWER_CACHE=off` (in `.env` or the shell) to
+  send every question to the model; the class launcher ("Start the site.command") does this, so the live demo
+  is always a live answer.
 - **Content**: the search box also searches **inside the slides** (`/api/search`, keyword search, no AI): each
   result shows the matching words and opens its slide. Image credits, links and leftover HTML in slide text are
   ignored by search and never shown to the AI (`agent/retrieve.py`, `clean`).

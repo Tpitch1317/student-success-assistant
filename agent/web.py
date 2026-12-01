@@ -5,6 +5,7 @@ Run: python -m uvicorn agent.web:app --port 8000
 from __future__ import annotations
 
 import json
+import os
 import re
 from datetime import date
 from pathlib import Path
@@ -99,6 +100,11 @@ class NewCourseIn(BaseModel):
     instructor: str = ""
 
 
+def cache_on() -> bool:
+    """ANSWER_CACHE=off (in .env or the shell) makes every question go to the model, e.g. for a live demo."""
+    return os.environ.get("ANSWER_CACHE", "on").strip().lower() not in ("off", "0", "false", "no")
+
+
 def snippet(text: str, query: str, width: int = 180) -> str:
     """A short window of a passage around the first query word it contains (whole passage if short)."""
     flat = " ".join(clean(text).split())
@@ -137,7 +143,7 @@ def create_app(model_factory: Callable[[], Model] = get_model, root: Path = COUR
                 model = model_factory()
             except ModelError as e:
                 raise HTTPException(503, str(e))
-            agents[course_id] = Agent(course_id, model, root=app.state.root, min_score=min_score, use_cache=True)
+            agents[course_id] = Agent(course_id, model, root=app.state.root, min_score=min_score, use_cache=cache_on())
         return agents[course_id]
 
     def clean(text: str) -> str:

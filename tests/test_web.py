@@ -223,3 +223,28 @@ def test_snippet_centres_on_the_query_word():
     text = "filler " * 60 + "the attribution rule applies to spousal RRSPs " + "more " * 60
     s = snippet(text, "attribution rule")
     assert "attribution rule" in s and s.startswith("…") and len(s) < 200
+
+
+def test_answer_cache_can_be_switched_off(monkeypatch):
+    from agent.web import cache_on
+    monkeypatch.delenv("ANSWER_CACHE", raising=False)
+    assert cache_on()
+    for v in ("off", "OFF", "0", "false"):
+        monkeypatch.setenv("ANSWER_CACHE", v)
+        assert not cache_on()
+
+
+@pytest.mark.parametrize("setting, calls, cached", [("on", 1, True), ("off", 2, False)])
+def test_portal_caches_repeat_questions_unless_switched_off(tmp_path, monkeypatch, setting, calls, cached):
+    monkeypatch.setenv("ANSWER_CACHE", setting)
+    d = tmp_path / "demo"
+    (d / "index").mkdir(parents=True)
+    (d / "course.yaml").write_text(yaml.safe_dump({"id": "demo", "name": "Demo", "instructor": "Dr X", "graded_keywords": ["assignment"]}))
+    (d / "index" / "chunks.json").write_text(json.dumps([
+        {"course_id": "demo", "source": "ch3.pptx", "locator": "slide 2", "text": "An emergency fund covers three to six months of expenses"}]))
+    model = FakeModel(["Three to six months [ch3.pptx, slide 2]."])
+    c = TestClient(create_app(model_factory=lambda: model, root=tmp_path, min_score=0.1))
+    body = {"course_id": "demo", "message": "How big should an emergency fund be?", "history": []}
+    c.post("/api/chat", json=body)
+    second = c.post("/api/chat", json=body).json()
+    assert len(model.calls) == calls and second["cached"] is cached

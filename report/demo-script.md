@@ -4,7 +4,7 @@ Two parts: the **live demo** (about 3 minutes, the same four steps every time, m
 
 ## Before class
 
-- Start the site with "Start the site.command" (or `./.venv/bin/python -m uvicorn agent.web:app --port 8000`), then open http://localhost:8000.
+- Start the site with "Start the site.command", then open http://localhost:8000. The launcher turns saved answers off, so every demo answer is live, even after rehearsals. (Starting it yourself with `./.venv/bin/python -m uvicorn agent.web:app --port 8000`? Run `export ANSWER_CACHE=off` first.)
 - **Run the live demo three times** the day before, and once more an hour before class. AI answers change a little each run. Show a typical run, and say so.
 - Don't click **Regenerate** on the Chapter 4 study sheet before class. The steps below rely on its current "slide 36" badge.
 - Light mode, browser window about 1280 px wide, assistant panel open, every other tab and notification closed.
