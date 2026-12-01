@@ -173,9 +173,7 @@ class Agent:
         return reply
 
     def _chat(self, message: str, history: list[Message] | None = None) -> AgentReply:
-        blocked = self._guard(message)
-        if blocked:
-            return blocked
+        # chat() has already run the guardrails and checked the answer cache.
         reply = self._answer(message, history)
         note = support_note(message)  # e.g. a question about the insurance suicide clause
         if note and reply.kind in ("answer", "not_covered"):
