@@ -200,3 +200,12 @@ def test_slide_viewer_returns_one_slide_and_rejects_other_files():
         assert c.get("/api/slide", params={"course_id": "mos2277a", "source": bad, "n": 1}).status_code == 404
         assert c.get("/api/slide/image", params={"course_id": "mos2277a", "source": bad, "n": 1, "i": 0}).status_code == 404
     assert c.get("/api/slide", params={"course_id": "nope", "source": deck, "n": 1}).status_code == 404
+
+
+def test_feedback_report_is_stored_and_summarised(client):
+    r = client.post("/api/feedback", json={"course_id": "demo", "helpful": False, "question": "q", "answer": "a",
+                                           "citations": ["[ch3.pptx, slide 2]"], "reason": "wrong"})
+    assert r.status_code == 201
+    assert client.get("/api/feedback/summary", params={"course_id": "demo"}).json()["problems"] == 1
+    assert client.post("/api/feedback", json={"course_id": "demo", "helpful": False, "reason": "nope"}).status_code == 400
+    assert client.post("/api/feedback", json={"course_id": "../x", "helpful": True}).status_code == 404

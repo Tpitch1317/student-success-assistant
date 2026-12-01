@@ -209,3 +209,27 @@ def test_quiz_strips_bracketed_label(pack, label):
                      "answer_index": 1, "citation": "[ch3.pptx, slide 2]"}])
     a, _ = agent(pack, [q])
     assert a.quiz("emergency fund", n=1).quiz[0]["question"] == "How many months?"
+
+
+def test_short_follow_up_searches_with_the_last_question(pack):
+    from agent.model import Message
+
+    a, m = agent(pack, ["Simpler: keep a few months of costs [ch3.pptx, slide 2]"])
+    r = a.chat("Explain that more simply", history=[Message("user", "How big should an emergency fund be?"), Message("assistant", "x")])
+    assert r.kind == "answer" and "[ch3.pptx, slide 2]" in m.calls[0][-1].content
+
+
+def test_long_question_searches_on_its_own(pack):
+    from agent.model import Message
+
+    q = "What does home insurance cover for fire and theft?"
+    assert Agent._query(q, [Message("user", "How big should an emergency fund be?")]) == q
+
+
+def test_follow_up_sees_the_slides_the_last_answer_cited(pack):
+    from agent.model import Message
+
+    a, m = agent(pack, ["x [ch8.pptx, slide 4]"])
+    a.chat("why?", history=[Message("user", "How big should an emergency fund be?"),
+                            Message("assistant", "Home insurance covers fire [ch8.pptx, slide 4].")])
+    assert "[ch8.pptx, slide 4]" in m.calls[0][-1].content

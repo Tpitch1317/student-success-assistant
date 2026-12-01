@@ -24,6 +24,7 @@ from agent.model import Message, Model, ModelError, get_model, get_study_model
 from agent.slides import slide_detail, slide_image
 from agent.studysheet import SheetError, deck_chunks
 from agent.events import EventError, PersonalEvents
+from agent.feedback import REASONS, FeedbackError, record as record_feedback, summary as feedback_summary
 from agent.retrieve import WEAK_SCORE
 from agent.uploads import MAX_FILE_BYTES, NotEditable, UploadError, add_materials, create_course, delete_course
 
@@ -53,6 +54,16 @@ class QuizResultIn(BaseModel):
 class SummarizeIn(BaseModel):
     course_id: str
     source: str
+
+
+class FeedbackIn(BaseModel):
+    course_id: str
+    helpful: bool
+    question: str = ""
+    answer: str = ""
+    citations: list[str] = []
+    reason: str = ""
+    note: str = ""
 
 
 class CourseIn(BaseModel):
@@ -149,6 +160,24 @@ def create_app(model_factory: Callable[[], Model] = get_model, root: Path = COUR
             raise HTTPException(400, "Invalid quiz score.")
         Memory(body.course_id, root=app.state.root).record_quiz(body.topic[:100], body.correct, body.total)
         return {"ok": True}
+
+    @app.get("/api/feedback/reasons")
+    def feedback_reasons():
+        return REASONS
+
+    @app.post("/api/feedback", status_code=201)
+    def feedback(body: FeedbackIn):
+        check_course(body.course_id)
+        try:
+            record_feedback(body.course_id, helpful=body.helpful, question=body.question, answer=body.answer,
+                            citations=body.citations, reason=body.reason, note=body.note, root=app.state.root)
+        except FeedbackError as e:
+            raise HTTPException(400, str(e))
+        return {"ok": True}
+
+    @app.get("/api/feedback/summary")
+    def feedback_summary_route(course_id: str):
+        return feedback_summary(check_course(course_id), root=app.state.root)
 
     @app.get("/api/plan")
     def plan(course_id: str):

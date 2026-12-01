@@ -14,7 +14,7 @@ from agent.guardrails import CITATION, NOT_COVERED, normalize_citations, post_ch
 from agent.ingest import COURSES_ROOT, load_chunks
 from agent.memory import Memory
 from agent.model import Message, Model, ModelError
-from agent.retrieve import WEAK_SCORE, Hit, Retriever
+from agent.retrieve import WEAK_SCORE, Hit, Retriever, tokenize
 from agent.studysheet import _cache_path, build_sheet, deck_chunks
 
 RETRY_TEXT = "I couldn't reach the AI model just now. Please try again in a moment."
@@ -22,6 +22,7 @@ NO_INDEX_TEXT = "There are no course materials loaded for this course yet. Add f
 NO_UPLOADS_TEXT = "You haven't added any files to this course yet. Use Add files on the Content tab to upload your slides, notes or course outline."
 CITE_REMINDER = "Your last answer was missing valid citations. Rewrite it, citing every fact with a passage tag exactly as shown, or reply exactly: " + NOT_COVERED
 HISTORY_LIMIT = 6
+FOLLOW_UP_WORDS = 4  # a message with this few topic words ("why?", "explain that more simply") leans on the last question
 # Questions about a particular class or week ("I missed last Monday's class", "what's next week?")
 SCHEDULE_Q = re.compile(
     r"\b(miss(ed)?|skip(ped)?)\b.{0,40}\b(class|lecture|week)"
@@ -74,6 +75,20 @@ class Agent:
             parts.append("What this student has studied (use to tailor help):\n" + summary)
         return "\n\n".join(parts)
 
+    @staticmethod
+    def _query(message: str, history: list[Message] | None) -> str:
+        """Search text for a turn: a short follow-up ("give me an example") also searches the student's last question."""
+        if len(tokenize(message)) > FOLLOW_UP_WORDS:
+            return message
+        last = next((m.content for m in reversed(history or []) if m.role == "user"), "")
+        return f"{last} {message}".strip()
+
+    def _cited_last(self, history: list[Message] | None) -> list[Hit]:
+        last = next((m.content for m in reversed(history or []) if m.role == "assistant"), "")
+        wanted = list(dict.fromkeys(CITATION.findall(last)))[:6]
+        by_tag = {f"{c.source}, {c.locator}": c for c in self.chunks}
+        return [Hit(by_tag[t], 0.0) for t in wanted if t in by_tag and not scan_chunk(by_tag[t].text)]
+
     def _search(self, query: str, k: int) -> list[Hit]:
         return [h for h in self.retriever.search(query, k=k) if not scan_chunk(h.chunk.text)]
 
@@ -100,7 +115,12 @@ class Agent:
         blocked = self._guard(message)
         if blocked:
             return blocked
-        hits = self._search(message, k=6)
+        hits = self._search(self._query(message, history), k=6)
+        if self._query(message, history) != message:
+            # A follow-up also sees the slides the last answer cited, so it builds on that answer instead of
+            # "correcting" it for citing slides it can no longer see.
+            seen = {h.citation for h in hits}
+            hits = [h for h in self._cited_last(history) if h.citation not in seen] + hits
         system = self._system()
         calendar = self._calendar() if SCHEDULE_Q.search(message) else ""
         if calendar:
