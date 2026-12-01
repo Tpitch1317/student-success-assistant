@@ -197,3 +197,16 @@ test("CMHC premium tiers work in any order and with other rules", () => {
   const F3 = { cmhc_down: { low: 0.1, first: 1e9, high: 0.1 }, cmhc_premiums: [] };
   assert.strictEqual(C.cmhc(650000, 65000, F3).minDown, 65000); assert.strictEqual(C.cmhc(650000, 65000, F3).premium, 0);
 });
+
+test("huge year counts are capped so a typo can't freeze the page", () => {
+  const t0 = Date.now();
+  assert.equal(C.tfsaGrowth(7000, 0.1, 0.02, 1e12).series.length, 100);
+  assert.equal(C.resp(2500, 1e9, 0.05, { cesg_rate: 0.2, cesg_max_year: 500, cesg_lifetime: 7200, resp_lifetime: 50000 }).rows.length, 100);
+  assert.equal(C.monthlySavings(250, 0.1, 1e12).series.length, 100);
+  assert.equal(C.growthCompare(10000, 500, 0.08, 0.02, 1e12).series.length, 100);
+  assert.equal(C.carValues(30000, [0.2], 1e12).length, 101);
+  assert.equal(C.yearlyByAge(2000, 0.1, 19, 1e12, 1e12).series.length, 102);
+  assert.ok(isFinite(C.bondPrice(1000, 0.05, 0.06, 1e12, 2)));
+  assert.ok(isFinite(C.mortgage(500000, 0.05, 1e12).payment));
+  assert.ok(Date.now() - t0 < 2000);
+});

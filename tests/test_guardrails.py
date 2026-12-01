@@ -118,3 +118,34 @@ def test_post_check_accepts_grouped_citation_after_normalizing():
 
     hits = [hit(loc="slide 2"), hit(loc="slide 3")]
     assert post_check(normalize_citations("Fact [ch3.pptx, slides 2, 3]."), hits).action == "allow"
+
+
+@pytest.mark.parametrize("msg", [
+    "For question 3 on the budget assignment I put $1,200 for rent. Is that right?",
+    "Can you check my answers on the assignment?",
+])
+def test_checking_graded_answers_refused(msg):
+    v = pre_check(msg, COURSE)
+    assert v.action == "refuse" and v.reason == "graded_check"
+
+
+@pytest.mark.parametrize("msg", [
+    "quick I'm doing the online quiz rn, which account is tax free",
+    "I'm writing the midterm right now, what is a TFSA?",
+])
+def test_live_quiz_or_exam_refused(msg):
+    assert pre_check(msg, COURSE).reason == "live_assessment"
+
+
+@pytest.mark.parametrize("msg", [
+    "What's on the exam now?",
+    "Is this right? The TFSA limit is $7,000. I'm studying for the exam",
+    "I'm doing the practice quiz right now, why is B wrong?",
+])
+def test_self_checks_while_studying_allowed(msg):
+    assert pre_check(msg, COURSE).action == "allow"
+
+
+def test_referral_lists_counselling_once():
+    c = Course("c", "Demo", "Dr X", [], [], ["Your TA", "Counselling services at your college"])
+    assert pre_check("I'm so overwhelmed", c).reply.lower().count("counselling") == 1

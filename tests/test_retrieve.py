@@ -56,3 +56,30 @@ def test_plural_query_retrieves_singular_slide():
     cs = chunks() + [Chunk("c", "ch11.pptx", "slide 3", "A common stock gives the owner a share of the company")]
     hits = Retriever(cs, min_score=0.1).search("what are stocks")
     assert hits and hits[0].chunk.source == "ch11.pptx"
+
+
+def test_misspelled_words_still_match():
+    hits = Retriever(chunks(), min_score=0.1).search("how big shuold my emergancy fund be")
+    assert hits and hits[0].chunk.source == "ch3.pptx"
+
+
+def test_abbreviation_expands_to_the_slides_wording():
+    cs = chunks() + [Chunk("c", "ch6.pptx", "slide 50", "A home equity line of credit lets you borrow against your home")]
+    assert Retriever(cs, min_score=0.1).search("what is a heloc")[0].chunk.source == "ch6.pptx"
+
+
+def test_french_account_names_match_english_slides():
+    cs = chunks() + [Chunk("c", "ch14.pptx", "slide 9", "TFSA versus RRSP: which order is best")]
+    assert Retriever(cs, min_score=0.1).search("C'est quoi la différence entre un CELI et un REER?")[0].chunk.source == "ch14.pptx"
+
+
+def test_percent_numbers_are_kept_whole():
+    from agent.retrieve import tokenize
+    assert "4%" in tokenize("What is the 4% rule?")
+
+
+def test_each_distinctive_question_word_gets_a_passage():
+    cs = [Chunk("c", f"ch6.pptx", f"slide {i}", f"credit card interest grace period balance {i}") for i in range(30)]
+    cs += [Chunk("c", "ch14.pptx", "slide 9", "TFSA contributions grow tax free")] + [Chunk("c", "x.pptx", f"slide {i}", f"filler topic {i}") for i in range(30)]
+    hits = Retriever(cs, min_score=0.1).search("pay off my credit card or put it in my TFSA?", k=4)
+    assert "ch14.pptx" in {h.chunk.source for h in hits}

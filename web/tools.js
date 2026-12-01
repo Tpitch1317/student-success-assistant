@@ -294,7 +294,7 @@ const TOOLS = {
       ["pay", "Take-home pay per month", 4000, { pre: "$" }], ["costs", "All car costs per month (payment, fuel, insurance, repairs)", 900, { pre: "$" }],
       ["tmax", "Transportation should be at most", (F) => pc(F.transport_max_pct), { post: "% of income", adv: 1 }]],
     compute(v, F) {
-      const n = Math.max(1, Math.round(Math.max(v.years, v.used))), vals = C.carValues(v.price, v.drop.map((d) => d.rate / 100), n);
+      const n = Math.max(1, Math.min(C.MAX_YEARS, Math.round(Math.max(v.years, v.used)))), vals = C.carValues(v.price, v.drop.map((d) => d.rate / 100), n);
       const age = Math.min(Math.round(v.used), n), usedPrice = vals[age], share = v.pay ? v.costs / v.pay : 0, ok = share <= v.tmax / 100;
       return {
         stats: [stat("Worth after 1 year", money(vals[1])), stat(`Worth after ${age} years`, money(usedPrice)), stat(`Saved buying ${age} years used`, `${money(v.price - usedPrice)} (${pct(v.price ? 1 - usedPrice / v.price : 0, 0)})`, "good"), stat("Car costs vs pay", pct(share), ok ? "good" : "bad")],
@@ -351,7 +351,7 @@ const TOOLS = {
       ["div", "Dividend per payment", 1.02, { pre: "$" }], ["price", "Share price", 82.74, { pre: "$" }], ["per", "Payments per year", 4]],
     compute(v) {
       const k = +v.freq, n = Math.max(1, v.years), price = C.bondPrice(v.face, v.coupon / 100, v.market / 100, n, k), y = v.price ? C.dividendYield(v.div, v.price, v.per) : { period: 0, annual: 0 };
-      const lo = Math.max(0.5, Math.floor(Math.min(v.coupon, v.market)) - 4), hi = Math.ceil(Math.max(v.coupon, v.market)) + 4;
+      const lo = Math.min(100, Math.max(0.5, Math.floor(Math.min(v.coupon, v.market)) - 4)), hi = Math.min(lo + 40, Math.ceil(Math.max(v.coupon, v.market)) + 4);  // at most 81 points
       const curve = []; for (let m = lo; m <= hi; m += 0.5) curve.push([m, C.bondPrice(v.face, v.coupon / 100, m / 100, n, k)]);
       return {
         stats: [stat("Your bond sells for", money(price, true), price < v.face - 0.005 ? "bad" : "good"), stat(price < v.face - 0.005 ? "Discount" : price > v.face + 0.005 ? "Premium" : "At par", money(Math.abs(v.face - price), true)), stat("Dividend yield per payment", pct(y.period, 2)), stat("Dividend yield per year", pct(y.annual, 2))],
@@ -425,7 +425,7 @@ const defaultsFor = (tool, F) => Object.fromEntries(tool.inputs.map((i) => [i[0]
 function control(o, def, attr) {
   if (o.choices) return `<select ${attr} class="ssa-select">${o.choices.map(([v, l]) => `<option value="${esc(v)}"${String(v) === String(def) ? " selected" : ""}>${esc(l)}</option>`).join("")}</select>`;
   if (o.text) return `<input ${attr} class="ssa-input" type="text" value="${esc(def ?? "")}">`;
-  return `<span class="tinput">${o.pre ? `<i>${o.pre}</i>` : ""}<input ${attr} class="ssa-input" type="number" inputmode="decimal" step="any"${o.neg ? "" : ' min="0"'}${o.blank ? ' placeholder="no limit"' : ""} value="${def ?? ""}">${o.post ? `<i>${esc(o.post)}</i>` : ""}</span>`;
+  return `<span class="tinput">${o.pre ? `<i>${o.pre}</i>` : ""}<input ${attr} class="ssa-input" type="number" inputmode="decimal" step="any"${o.neg ? (o.post === "%" ? ' min="-100"' : "") : ' min="0"'}${o.post === "%" ? ' max="100"' : ""}${o.blank ? ' placeholder="no limit"' : ""} value="${def ?? ""}">${o.post ? `<i>${esc(o.post)}</i>` : ""}</span>`;
 }
 const rowHtml = (o, vals) => `<div class="trow">${o.list.map(([c, l, co = {}], j) => `<label class="field${co.text ? " field--wide" : co.choices ? " field--choice" : ""}"><span>${esc(l)}</span>${control(co, vals[j], `data-col="${c}"`)}</label>`).join("")}<button type="button" class="trow__del" aria-label="Remove this row" title="Remove this row">×</button></div>`;
 function inputHtml([key, label, def, o = {}]) {
@@ -440,7 +440,8 @@ function fieldsHtml(tool, F) {
 function readNum(el, o = {}) {
   const raw = el.value.trim(), x = parseFloat(raw);
   if (raw === "" || !isFinite(x)) return o.blank ? null : 0;
-  return o.neg ? x : Math.max(0, x);
+  const y = o.post === "%" ? Math.min(100, Math.max(-100, x)) : x;  // a rate over 100% is a typo, and it breaks the growth math
+  return o.neg ? y : Math.max(0, y);
 }
 function readValues(form, tool) {
   const v = {};

@@ -52,7 +52,12 @@ the GitHub repository.
 
 ```bash
 ./.venv/bin/python -m pytest -q
+node --test tests/
 ```
+
+Against the live model: `python -m evals.run_evals` scores 31 test conversations, and, with the site running,
+`python evals/scenarios.py evals/results-scenarios.json` saves the replies to 26 real-life student scenarios for a
+person to read (see `report/scenarios.md`).
 
 ## Course packs
 

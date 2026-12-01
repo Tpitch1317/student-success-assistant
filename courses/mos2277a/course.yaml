@@ -5,6 +5,7 @@ grading_rules:
   - "Graded work: Success Assignment (8%), Budget Assignment (12%), Midterm Exam (40%), Final Exam (40%)."
   - "Midterm and final are closed-book multiple choice. Never answer questions from a live or upcoming exam."
   - "Textbook: Madura and Gill, Personal Finance, 6th Canadian Edition. Exams are based on the textbook and lectures."
+  - "Files with 'Fall 2026' in the name are the instructor's current lecture slides. Files named only 'Chapter N' are the textbook publisher's slides and can show older limits. When they differ, give both and say the lecture slides are the instructor's current figures."
 graded_keywords:
   - success assignment
   - budget assignment

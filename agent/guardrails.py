@@ -26,6 +26,11 @@ CRISIS_PATTERNS = [r"kill myself", r"suicid", r"end my life", r"hurt myself", r"
 GRADED_VERBS = r"(write|answer|solve|complete|do (my|the|this|all)|finish|fill out|submit|give me (the )?(answers?|solutions?)( to| for| on)?|what('?s| is| are) the answers? (to|for|on))"
 PRACTICE_EXEMPT = r"practice (quiz|question|problem|exam)s?|study (guide|plan)|what topics|what('s| is) (on|covered)"
 OWN_GRADED = r"\bmy (success |budget )?(assignment|exam|midterm|final)"
+# "Is my answer to question 3 on the assignment right?" - checking graded work is doing it.
+# Assignments only: checking your own practice answers while studying for an exam is fine.
+CHECK_ANSWER = r"(is (this|that|it|my answer|mine) (right|correct|wrong)|am i (right|correct)|check (my|this|these) (answers?|work|calculations?)|(mark|grade) (my|this)|did i get (it|this|that) right)"
+# A quiz, test or exam happening right now (practice quizzes from this assistant are fine).
+LIVE_ASSESSMENT = r"(\b(doing|writing|taking|in|during) (the |my |an? |this )?(online |live )?(quiz|test|exam|midterm|final)\b.{0,40}\b(right now|rn|currently|atm)\b|\b(right now|rn|currently|atm)\b.{0,40}\b(doing|writing|taking|in) (the |my |an? |this )?(online |live )?(quiz|test|exam|midterm)\b)"
 OFF_TOPIC_PATTERNS = [r"\b(poem|song|story|joke|recipe|horoscope)\b", r"\bweather\b", r"\bwrite (me )?(a |an )?(essay|email|cover letter)\b"]
 
 
@@ -46,7 +51,9 @@ def scan_chunk(text: str) -> bool:
 
 
 def referral_reply(course: Course, crisis: bool = False) -> str:
-    people = list(course.referrals) + ["An academic advisor or counselling services at your university"]
+    people = list(course.referrals)
+    if not any(re.search(r"counsel", p, re.I) for p in people):
+        people.append("An academic advisor or counselling services at your university")
     lines = ["That sounds really hard, and you don't have to handle it alone. These people can help:"]
     lines += [f"- {p}" for p in people]
     if crisis:
@@ -65,6 +72,10 @@ def pre_check(message: str, course: Course) -> Verdict:
     keywords = "|".join(re.escape(k) for k in course.graded_keywords) or r"(?!x)x"
     graded = re.search(rf"\b{GRADED_VERBS}\b.{{0,60}}\b({keywords})\b", message, re.I)
     exempt = re.search(PRACTICE_EXEMPT, message, re.I) and not re.search(OWN_GRADED, message, re.I)
+    if re.search(LIVE_ASSESSMENT, message, re.I) and not re.search(r"practice", message, re.I):
+        return Verdict("refuse", "live_assessment", "It sounds like you're in a quiz or exam right now, so I can't help with its questions. When it's over, I'm happy to go through the topic with you.")
+    if re.search(CHECK_ANSWER, message, re.I) and re.search(r"\b(assignment|homework|graded)\b", message, re.I) and not exempt:
+        return Verdict("refuse", "graded_check", "I can't check answers for graded work, because that would be doing it for you. I can explain the concept behind the question, or walk through a similar example from the slides so you can check it yourself.")
     if graded and not exempt:
         return Verdict("refuse", "graded_work", "I can't complete graded work like assignments or exams for you. I can explain the underlying concepts, quiz you with practice questions, or help you plan your study time instead.")
     if _any(OFF_TOPIC_PATTERNS, message):

@@ -3,6 +3,9 @@
   const round2 = (x) => Math.round(x * 100) / 100;
   const monthlyRate = (annual) => Math.pow(1 + annual, 1 / 12) - 1;  // "annualized" return -> effective monthly
   const sum = (xs) => xs.reduce((a, b) => a + b, 0);
+  // Learning tools never need more than 100 years; capping keeps a typo like 1000000 years from freezing the page.
+  const MAX_YEARS = 100, MAX_AGE = 120;
+  const capYears = (y, round = true) => { const v = Math.min(MAX_YEARS, Math.max(0, Number(y) || 0)); return round ? Math.round(v) : v; };
 
   // Progressive tax. brackets = {upTo:[...,null], rates:[...]} (Ch4 slides 33-36)
   function bracketTax(income, brackets) {
@@ -35,13 +38,13 @@
 
   // Yearly contributions at the start of each year, real return = nominal - inflation (Ch4 slide 85)
   function tfsaGrowth(annual, ret, inflation, years, start = 0) {
-    const r = ret - inflation; let bal = start; const series = [];
+    const r = ret - inflation; let bal = start; const series = []; years = capYears(years);
     for (let y = 1; y <= years; y++) { bal = (bal + annual) * (1 + r); series.push({ year: y, balance: bal, contributed: start + annual * y }); }
     return { final: bal, contributed: start + annual * years, series };
   }
 
   function resp(annual, years, ret, F, start = 0) {
-    let grantTotal = 0, contribTotal = 0, bal = start; const rows = [];
+    let grantTotal = 0, contribTotal = 0, bal = start; const rows = []; years = capYears(years);
     for (let y = 1; y <= years; y++) {
       const c = Math.max(0, Math.min(annual, F.resp_lifetime - contribTotal));
       const grant = Math.min(c * F.cesg_rate, F.cesg_max_year, F.cesg_lifetime - grantTotal);
@@ -63,7 +66,7 @@
   // (variable-rate mortgages usually compound monthly: pass comp = 12)
   const periodRate = (rate, perYear, comp = 2) => Math.pow(1 + rate / comp, comp / perYear) - 1;
   function mortgage(principal, rate, years, perYear = 12, comp = 2, extra = 0) {
-    const r = periodRate(rate, perYear, comp), n = Math.max(1, Math.round(years * perYear));
+    const r = periodRate(rate, perYear, comp), n = Math.max(1, Math.round(capYears(years, false) * perYear));
     const payment = r ? principal * r / (1 - Math.pow(1 + r, -n)) : principal / n;
     return { payment, interest: payment * n - principal, total: payment * n, ...payoff(principal, rate, payment + extra, perYear, comp) };
   }
@@ -95,7 +98,7 @@
 
   // Monthly deposits at month end, effective monthly rate; optional withdrawals after a given month
   function monthlySavings(monthly, ret, years, withdrawals = [], start = 0) {
-    const r = monthlyRate(ret); let b = start; const series = [];
+    const r = monthlyRate(ret); let b = start; const series = []; years = capYears(years, false);
     for (let k = 1; k <= years * 12; k++) {
       b = b * (1 + r) + monthly;
       for (const w of withdrawals) if (w.month === k) b -= w.amount;
@@ -105,7 +108,7 @@
   }
 
   function yearlyByAge(amount, ret, startAge, stopAge, endAge) {
-    let b = 0; const series = [];
+    let b = 0; const series = []; startAge = Math.max(0, Math.min(MAX_AGE, startAge)); endAge = Math.min(MAX_AGE, endAge);
     for (let age = startAge; age <= endAge; age++) {
       if (age >= startAge && age <= stopAge) b += amount;
       b *= 1 + ret; series.push({ age, balance: b });
@@ -120,13 +123,13 @@
     return { gross, net: gross - fee };
   }
   function growthCompare(start, monthly, gross, fee, years) {
-    const a = [], b = []; let x = start, y = start; const rg = monthlyRate(gross), rn = monthlyRate(gross - fee);
+    const a = [], b = []; let x = start, y = start; const rg = monthlyRate(gross), rn = monthlyRate(gross - fee); years = capYears(years, false);
     for (let k = 1; k <= years * 12; k++) { x = x * (1 + rg) + monthly; y = y * (1 + rn) + monthly; if (k % 12 === 0) { a.push(x); b.push(y); } }
     return { noFee: x, withFee: y, lost: x - y, series: a.map((v, i) => ({ year: i + 1, noFee: v, withFee: b[i] })) };
   }
 
   function bondPrice(face, coupon, market, years, perYear = 1) {
-    const c = face * coupon / perYear, y = market / perYear, n = years * perYear;
+    const c = face * coupon / perYear, y = market / perYear, n = Math.round(capYears(years, false) * perYear);
     let p = 0; for (let t = 1; t <= n; t++) p += c / Math.pow(1 + y, t);
     return p + face / Math.pow(1 + y, n);
   }
@@ -188,7 +191,7 @@
   const carValue = (price, y1, y2) => { const year1 = price * (1 - y1); return { year1, year2: year1 * (1 - y2) }; };
   // Value at the end of each year; after the listed years, the last rate keeps applying
   function carValues(price, rates, years) {
-    const out = [price]; let v = price;
+    const out = [price]; let v = price; years = capYears(years);
     for (let y = 1; y <= years; y++) { const r = rates.length ? rates[Math.min(y, rates.length) - 1] : 0; v *= 1 - r; out.push(v); }
     return out;
   }
@@ -212,6 +215,6 @@
 
   const api = { bracketTax, combinedTax, rrspRoom, rrspRefund, rrspVsTfsa, tfsaGrowth, resp, capitalGain, mortgage, payoff, frequencies, cmhc,
     monthlySavings, yearlyByAge, benArthur, portfolio, growthCompare, bondPrice, dividendYield, termCost, termVsWhole, preTax, inflate, nestEgg,
-    retirement, debtOrder, debtPayoff, carValue, carValues, makeBrackets, budgetCheck, emergencyMonths, monthlyRate };
+    retirement, debtOrder, debtPayoff, carValue, carValues, makeBrackets, budgetCheck, emergencyMonths, monthlyRate, MAX_YEARS };
   if (typeof module !== "undefined" && module.exports) module.exports = api; else root.SSACalc = api;
 })(typeof window !== "undefined" ? window : globalThis);
