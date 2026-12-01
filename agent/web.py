@@ -25,7 +25,7 @@ from agent.slides import slide_detail, slide_image
 from agent.studysheet import SheetError, deck_chunks
 from agent.events import EventError, PersonalEvents
 from agent.feedback import REASONS, FeedbackError, record as record_feedback, summary as feedback_summary
-from agent.retrieve import WEAK_SCORE
+from agent.retrieve import WEAK_SCORE, clean, tokenize
 from agent.uploads import MAX_FILE_BYTES, NotEditable, UploadError, add_materials, create_course, delete_course
 
 WEB_DIR = Path(__file__).resolve().parent.parent / "web"
@@ -99,8 +99,20 @@ class NewCourseIn(BaseModel):
     instructor: str = ""
 
 
+def snippet(text: str, query: str, width: int = 180) -> str:
+    """A short window of a passage around the first query word it contains (whole passage if short)."""
+    flat = " ".join(clean(text).split())
+    if len(flat) <= width:
+        return flat
+    words = [w for w in tokenize(query) if len(w) > 2 and not w.isdigit()]
+    low = flat.lower()
+    at = min((i for i in (low.find(w) for w in words) if i >= 0), default=0)
+    start = max(0, at - width // 3)
+    return ("…" if start else "") + flat[start:start + width].strip() + ("…" if start + width < len(flat) else "")
+
+
 def _reply(r: AgentReply) -> dict:
-    return {"text": r.text, "citations": r.citations, "refused": r.refused, "kind": r.kind, "quiz": r.quiz}
+    return {"text": r.text, "citations": r.citations, "refused": r.refused, "kind": r.kind, "quiz": r.quiz, "cached": r.cached}
 
 
 def create_app(model_factory: Callable[[], Model] = get_model, root: Path = COURSES_ROOT,
@@ -125,7 +137,7 @@ def create_app(model_factory: Callable[[], Model] = get_model, root: Path = COUR
                 model = model_factory()
             except ModelError as e:
                 raise HTTPException(503, str(e))
-            agents[course_id] = Agent(course_id, model, root=app.state.root, min_score=min_score)
+            agents[course_id] = Agent(course_id, model, root=app.state.root, min_score=min_score, use_cache=True)
         return agents[course_id]
 
     def clean(text: str) -> str:
@@ -255,6 +267,7 @@ def create_app(model_factory: Callable[[], Model] = get_model, root: Path = COUR
         except NotEditable as e:
             raise HTTPException(403, str(e))
         agents.pop(course_id, None)  # rebuild the agent so it searches the new files
+        readers.pop(course_id, None)
         return result
 
     @app.delete("/api/courses/{course_id}")
@@ -265,11 +278,30 @@ def create_app(model_factory: Callable[[], Model] = get_model, root: Path = COUR
         except NotEditable as e:
             raise HTTPException(403, str(e))
         agents.pop(course_id, None)
+        readers.pop(course_id, None)
         return {"ok": True}
 
+    readers: dict[str, Agent] = {}
+
     def static_agent(course_id: str) -> Agent:
-        # Read-only views need no model, so they work even when the model is unavailable.
-        return agents.get(course_id) or Agent(course_id, model=None, root=app.state.root, min_score=min_score)
+        # Read-only views need no model, so they work even when the model is unavailable. Kept, so search is instant.
+        if course_id in agents:
+            return agents[course_id]
+        if course_id not in readers:
+            readers[course_id] = Agent(course_id, model=None, root=app.state.root, min_score=min_score)
+        return readers[course_id]
+
+    @app.get("/api/search")
+    def search(course_id: str, q: str, k: int = 12):
+        """Which slides mention this? Keyword search only: no AI, instant, nothing stored."""
+        a = static_agent(check_course(course_id))
+        text = q.strip()[:200]
+        if not text:
+            return []
+        titles = {m["source"]: m["title"] for m in a.materials()}
+        return [{"source": h.chunk.source, "title": titles.get(h.chunk.source, h.chunk.source), "locator": h.chunk.locator,
+                 "n": int(re.search(r"\d+", h.chunk.locator).group()), "snippet": snippet(h.chunk.text, text)}
+                for h in a._search(text, k=max(1, min(k, 30)))]
 
     @app.get("/api/materials")
     def materials(course_id: str):

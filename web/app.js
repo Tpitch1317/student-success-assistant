@@ -167,12 +167,23 @@ async function ask(text) {
   log.querySelectorAll(".ssa-follow").forEach((x) => x.remove());  // follow-ups refer to the latest answer only
   say("student", render(text));
   await run("Thinking", async (pending) => {
+    // Answers take a while, so show which slides are being read (the same keyword search, which is instant).
+    if (text.trim().split(/\s+/).length >= 3) {
+      api(`/api/search?${q(state.course)}&q=${encodeURIComponent(text)}&k=6`).then((hits) => {
+        if (!pending.isConnected || !hits.length) return;
+        const decks = new Map();
+        hits.forEach((h) => decks.set(h.title, [...(decks.get(h.title) || []), h.n]));
+        const list = [...decks].slice(0, 3).map(([t, ns]) => `${esc(t.replace(/\s*-\s*Fall 2026.*$/, ""))} (${ns.length > 1 ? "slides" : "slide"} ${ns.sort((a, b) => a - b).join(", ")})`).join("; ");
+        pending.insertAdjacentHTML("beforeend", `<span class="thinking-src">Reading ${list}</span>`);
+      }).catch(() => {});
+    }
     const r = await api("/api/chat", { course_id: state.course, message: text, history: state.history });
     const el = reply(pending, r);
     if (r.kind === "answer" && typeof toolsForText === "function") {
       const tools = await toolsForText(text);
       if (tools.length) el.insertAdjacentHTML("beforeend", `<div class="tool-suggest small">Try it yourself: ${tools.map((t) => `<a href="#tools/${t.id}">${esc(t.title)}</a>`).join(" · ")}</div>`);
     }
+    if (r.cached) el.insertAdjacentHTML("beforeend", '<p class="cached-note">Saved answer: this exact question was answered and checked before, so it opened instantly.</p>');
     if (r.kind === "answer" || r.kind === "not_covered") answerExtras(el, text, r);
     state.history.push({ role: "user", content: text }, { role: "assistant", content: r.text });
     state.history = state.history.slice(-6);
@@ -672,11 +683,12 @@ async function contentView() {
   const chipLabel = { all: "All", lecture: "Lectures", textbook: "Textbook", ready: "Sheet ready" };
   view.innerHTML = `${mine}<section class="content-head">
       <h2 class="cal-title">Course content</h2>
-      ${mats.length ? `<div class="content-tools"><input class="ssa-input content-search" id="filter" type="search" placeholder="Search decks and topics" aria-label="Search decks and topics">
+      ${mats.length ? `<div class="content-tools"><input class="ssa-input content-search" id="filter" type="search" placeholder="Search the slides, e.g. Home Buyers' Plan" aria-label="Search decks and inside the slides">
         <div class="cal-seg" role="group" aria-label="Filter">${chips.map((c) => `<button data-filter="${c}" aria-pressed="${c === "all"}">${chipLabel[c]}</button>`).join("")}</div></div>` : ""}
     </section>
     ${mats.length ? body : '<p class="muted">No files yet. Use <b>Add files</b> above to upload your slides, notes or course outline.</p>'}
     <p class="muted small" id="noMatch" hidden>No decks match. Try another search.</p>`;
+  view.querySelector(".content-head").insertAdjacentHTML("afterend", '<section class="slide-hits" id="slideHits" aria-live="polite" hidden></section>');
   let mode = "all";
   const apply = () => {
     const t = ($("#filter")?.value || "").trim().toLowerCase();
@@ -696,6 +708,28 @@ async function contentView() {
     apply();
   }));
   $("#filter")?.addEventListener("input", apply);
+  // Search inside the slides (keyword search on the server; no AI). Each result opens its slide.
+  let timer, asked = "";
+  $("#filter")?.addEventListener("input", () => {
+    clearTimeout(timer);
+    timer = setTimeout(async () => {
+      const text = $("#filter").value.trim(), box = $("#slideHits");
+      if (!box) return;
+      if (text.length < 3) { box.hidden = true; box.innerHTML = ""; return; }
+      asked = text;
+      const hits = await api(`/api/search?${q(state.course)}&q=${encodeURIComponent(text)}&k=8`).catch(() => []);
+      if (asked !== text || !box.isConnected) return;  // a newer search replaced this one
+      const words = text.toLowerCase().split(/\W+/).filter((w) => w.length > 2);
+      const mark = (t) => esc(t).replace(new RegExp(`(${words.map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|") || "(?!)"})`, "gi"), "<mark>$1</mark>");
+      box.hidden = false;
+      box.innerHTML = hits.length
+        ? `<h3 class="slide-hits__title">In the slides <span class="muted small">${hits.length} best match${hits.length === 1 ? "" : "es"} · tap to open</span></h3>
+           <ol class="slide-hits__list">${hits.map((h) => `<li><button type="button" class="slide-hit" data-slide-src="${esc(h.source)}" data-slide-n="${h.n}">
+             <span class="slide-hit__where">${esc(h.title)} · ${esc(h.locator)}</span><span class="slide-hit__text">${mark(h.snippet)}</span></button></li>`).join("")}</ol>`
+        : `<p class="muted small">No slide mentions "${esc(text)}". Try fewer or different words.</p>`;
+      fx.page(box);
+    }, 250);
+  });
   if (!state.uploaded) return;
   $("#moreFiles").addEventListener("change", async (e) => {
     const out = $("#uploadStatus");
