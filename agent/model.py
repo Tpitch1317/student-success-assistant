@@ -41,7 +41,7 @@ class Model(Protocol):
 
 def _log_usage(path: Path, provider: str, model: str, reply: Reply) -> None:
     # Token counts only. Never message text.
-    with open(path, "a") as f:
+    with open(path, "a", encoding="utf-8") as f:
         f.write(json.dumps({"ts": time.time(), "provider": provider, "model": model,
                             "input_tokens": reply.input_tokens, "output_tokens": reply.output_tokens}) + "\n")
 
@@ -150,7 +150,7 @@ class FakeModel:
 def _load_env() -> None:
     env = Path(__file__).resolve().parent.parent / ".env"
     if env.exists():
-        for line in env.read_text().splitlines():
+        for line in env.read_text(encoding="utf-8").splitlines():
             if "=" in line and not line.lstrip().startswith("#"):
                 k, v = line.split("=", 1)
                 os.environ.setdefault(k.strip(), v.strip())

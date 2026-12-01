@@ -12,7 +12,8 @@ from pathlib import Path
 from agent.course import load_course, load_persona
 from agent.deadlines import load_deadlines, weekly_plan
 from agent.events import PersonalEvents
-from agent.guardrails import CITATION, NOT_COVERED, normalize_citations, post_check, pre_check, scan_chunk
+from agent.guardrails import (CITATION, NOT_COVERED, conversation_check, normalize_citations, post_check, pre_check,
+                              scan_chunk, support_note)
 from agent.ingest import COURSES_ROOT, load_chunks
 from agent.memory import Memory
 from agent.model import Message, Model, ModelError
@@ -157,6 +158,12 @@ class Agent:
             pass  # a cache that can't be written just means the next ask calls the model again
 
     # ---- public API ----------------------------------------------------------------------
+    def _guard_conversation(self, message: str, history: list[Message] | None) -> AgentReply | None:
+        # Only the turns the model will actually see count (the same window as the prompt below).
+        earlier = [m.content for m in (history or [])[-HISTORY_LIMIT:] if m.role == "user"]
+        v = conversation_check(message, earlier, self.course)
+        return AgentReply(v.reply or "", refused=True, kind="refused") if v.action != "allow" else None
+
     def chat(self, message: str, history: list[Message] | None = None) -> AgentReply:
         blocked = self._guard(message)  # guardrails always run first, cached or not
         if blocked:
@@ -173,9 +180,16 @@ class Agent:
         return reply
 
     def _chat(self, message: str, history: list[Message] | None = None) -> AgentReply:
-        blocked = self._guard(message)
+        blocked = self._guard(message) or self._guard_conversation(message, history)
         if blocked:
             return blocked
+        reply = self._answer(message, history)
+        note = support_note(message)  # e.g. a question about the insurance suicide clause
+        if note and reply.kind in ("answer", "not_covered"):
+            reply.text = f"{reply.text}\n\n{note}"
+        return reply
+
+    def _answer(self, message: str, history: list[Message] | None) -> AgentReply:
         hits = self._search(self._query(message, history), k=6)
         if self._query(message, history) != message:
             # A follow-up also sees the slides the last answer cited, so it builds on that answer instead of

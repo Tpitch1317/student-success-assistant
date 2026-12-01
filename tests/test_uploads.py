@@ -45,7 +45,7 @@ def test_safe_filename_rejects_unsupported(bad):
 def test_create_course_writes_pack_with_default_guardrails(tmp_path):
     c = create_course(tmp_path, code="ECON 2223", name="Intermediate Macro", instructor="Dr Y")
     assert c.id == "my-econ-2223" and c.uploaded
-    data = yaml.safe_load((tmp_path / c.id / "course.yaml").read_text())
+    data = yaml.safe_load((tmp_path / c.id / "course.yaml").read_text(encoding="utf-8"))
     assert data["name"] == "ECON 2223: Intermediate Macro" and data["uploaded"] is True
     assert "assignment" in data["graded_keywords"] and "exam" in data["graded_keywords"]
     assert data["referrals"] and data["grading_rules"]

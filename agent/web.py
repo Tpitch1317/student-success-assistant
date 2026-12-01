@@ -250,7 +250,7 @@ def create_app(model_factory: Callable[[], Model] = get_model, root: Path = COUR
         path = app.state.root / check_course(course_id) / "tools.json"
         if not path.exists():
             return {"tools": [], "groups": [], "figures": {}, "label": ""}
-        return json.loads(path.read_text())
+        return json.loads(path.read_text(encoding="utf-8"))
 
     # ---- student-added courses (agent/uploads.py) ---------------------------------------
     @app.post("/api/courses", status_code=201)

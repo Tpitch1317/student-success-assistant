@@ -61,7 +61,7 @@ def test_ollama_parses_response(tmp_path):
 def test_usage_log_has_no_message_text(tmp_path):
     log = tmp_path / "u.jsonl"
     GeminiModel("key", "g", transport=gemini_transport(), usage_log=log).generate([Message("user", "SECRET QUESTION")])
-    line = log.read_text()
+    line = log.read_text(encoding="utf-8")
     assert "SECRET" not in line and "Hello from Gemini" not in line
     assert json.loads(line)["input_tokens"] == 12
 

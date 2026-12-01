@@ -178,7 +178,7 @@ def _content_hash(chunks: list[Chunk]) -> str:
 
 def load_cached(cache_dir: Path, source: str) -> dict | None:
     p = _cache_path(cache_dir, source)
-    return json.loads(p.read_text()) if p.exists() else None
+    return json.loads(p.read_text(encoding="utf-8")) if p.exists() else None
 
 
 def _first_slide(section: dict) -> int:
@@ -278,5 +278,5 @@ def build_sheet(model: Model, system: str, chunks: list[Chunk], source: str, cac
     })
     path = _cache_path(cache_dir, source)
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(sheet, indent=1))
+    path.write_text(json.dumps(sheet, indent=1), encoding="utf-8")
     return sheet

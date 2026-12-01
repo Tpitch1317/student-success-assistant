@@ -73,7 +73,7 @@ def create_course(root: Path, code: str, name: str, instructor: str = "") -> Cou
     (folder / "course.yaml").write_text(yaml.safe_dump({
         "id": cid, "name": f"{code}: {name}", "instructor": instructor, "uploaded": True,
         "grading_rules": DEFAULT_RULES, "graded_keywords": DEFAULT_KEYWORDS, "referrals": DEFAULT_REFERRALS,
-    }, sort_keys=False, allow_unicode=True))
+    }, sort_keys=False, allow_unicode=True), encoding="utf-8")
     return load_course(cid, root=root)
 
 

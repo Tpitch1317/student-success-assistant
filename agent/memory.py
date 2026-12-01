@@ -3,7 +3,9 @@ from __future__ import annotations
 
 import sqlite3
 import time
+from contextlib import contextmanager
 from pathlib import Path
+from typing import Iterator
 
 from agent.ingest import COURSES_ROOT
 
@@ -22,8 +24,15 @@ class Memory:
                 "CREATE TABLE IF NOT EXISTS quizzes(topic TEXT, correct INTEGER, total INTEGER, ts REAL);"
             )
 
-    def _db(self) -> sqlite3.Connection:
-        return sqlite3.connect(self.path)
+    @contextmanager
+    def _db(self) -> Iterator[sqlite3.Connection]:
+        # sqlite3's own `with` only commits; it never closes. Close explicitly so Windows can delete the file.
+        conn = sqlite3.connect(self.path)
+        try:
+            with conn:
+                yield conn
+        finally:
+            conn.close()
 
     def set_consent(self, on: bool) -> None:
         with self._db() as db:

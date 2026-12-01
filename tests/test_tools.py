@@ -27,7 +27,7 @@ def slides():
 
 
 def test_tools_file_shape():
-    data = json.loads(TOOLS.read_text())
+    data = json.loads(TOOLS.read_text(encoding="utf-8"))
     ids = [t["id"] for t in data["tools"]]
     assert len(ids) == len(set(ids)) >= 19
     assert "not personal financial advice" in data["label"]
@@ -37,7 +37,7 @@ def test_tools_file_shape():
 
 
 def test_every_quoted_figure_is_on_its_cited_slide(slides):
-    data = json.loads(TOOLS.read_text())
+    data = json.loads(TOOLS.read_text(encoding="utf-8"))
     cites = [(t["id"], c["text"], c["cite"]) for t in data["tools"] for c in t["checks"]]
     cites += [(k, None, v["cite"]) for k, v in data["figures"].items() if isinstance(v, dict) and "cite" in v]
     missing = []
@@ -52,7 +52,7 @@ def test_every_quoted_figure_is_on_its_cited_slide(slides):
 
 def test_tool_decks_exist(slides):
     sources = {s for s, _ in slides}
-    data = json.loads(TOOLS.read_text())
+    data = json.loads(TOOLS.read_text(encoding="utf-8"))
     for t in data["tools"]:
         for d in t["decks"]:
             assert any(s.startswith("MOS2277_" + d + ".") for s in sources), (t["id"], d)

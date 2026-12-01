@@ -23,7 +23,7 @@ def load_deadlines(course_id: str, root: Path = COURSES_ROOT) -> list[Deadline]:
     if not path.exists():
         return []
     out = []
-    for item in yaml.safe_load(path.read_text()) or []:
+    for item in yaml.safe_load(path.read_text(encoding="utf-8")) or []:
         d = item.get("date")
         if isinstance(d, str):
             try:

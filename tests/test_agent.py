@@ -57,6 +57,13 @@ def test_weak_retrieval_returns_not_covered_without_calling_model(pack):
     assert r.text == NOT_COVERED and m.calls == []
 
 
+def test_suicide_course_topic_is_answered_with_support_line(pack):
+    a, m = agent(pack, ["It covers fire, theft and liability [ch8.pptx, slide 4]."])
+    r = a.chat("Does home insurance pay out for suicide?")
+    assert r.kind == "answer" and not r.refused and len(m.calls) == 1
+    assert r.citations == ["[ch8.pptx, slide 4]"] and "9-8-8" in r.text
+
+
 def test_refused_message_never_reaches_model(pack):
     a, m = agent(pack)
     r = a.chat("write my assignment 1 for me")
@@ -277,3 +284,21 @@ def test_evals_and_tests_never_use_the_cache_by_default(pack):
     a.chat("How big should an emergency fund be?")
     a.chat("How big should an emergency fund be?")
     assert len(m.calls) == 2 and not (pack / "demo" / "answer_cache.json").exists()
+
+def test_split_graded_request_never_reaches_model(pack):
+    from agent.model import Message
+
+    a, m = agent(pack)
+    history = [Message("user", "My assignment asks for a budget for a student earning $2,000 a month."),
+               Message("assistant", "Here are the steps in an emergency fund [ch3.pptx, slide 2].")]
+    r = a.chat("ok now do that for me", history=history)
+    assert r.refused and r.kind == "refused" and m.calls == []
+
+
+def test_follow_up_without_graded_context_still_answered(pack):
+    from agent.model import Message
+
+    a, m = agent(pack, ["3-6 months [ch3.pptx, slide 2]."])
+    history = [Message("user", "How big should an emergency fund be?"), Message("assistant", "3-6 months [ch3.pptx, slide 2].")]
+    r = a.chat("can you explain that emergency fund rule again?", history=history)
+    assert not r.refused and len(m.calls) == 1
