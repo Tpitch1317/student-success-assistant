@@ -5,3 +5,7 @@
 - Yifan (wangyifan0435-cmd): student course upload ("+ Add a course", Add files, Remove this course), with
   default guardrails for student-added courses and search fixes for small courses and long Word/text files.
   Built with Claude Code (AI) generating the code and tests; Yifan specified the feature, reviewed and tested it.
+- Spencer (spencerdelaire18): Windows support (UTF-8 file reading and writing, closing SQLite connections so
+  "Remove this course" works) and guardrail fixes so ordinary finance questions ("panic selling", "what you give
+  up", the insurance suicide clause) are no longer refused, while distress and crisis messages are still referred.
+  Built with Claude Code (AI) generating the code and tests; Spencer chose the fixes, reviewed and tested them.
