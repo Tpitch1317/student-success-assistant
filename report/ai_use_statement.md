@@ -12,6 +12,6 @@ As the MOS 2198A outline requires, I declare every AI tool used in this project 
 
 **My own contributions:** [CONFIRM: describe in your words, for example choosing the course and features, every design decision (palette, typeface, shapes, voice), reviewing and testing the app, the instructor approvals, and rewriting this report.]
 
-**Teammate contributions:** Yifan (GitHub `wangyifan0435-cmd`) contributed the student course-upload feature ("+ Add a course", Add files, Remove this course), default guardrails for student-added courses, and search fixes for small courses and long Word or text files, through pull request #1, which I reviewed and merged on November 23, 2026. This matches `CONTRIBUTORS.md` and the Git history. Collaboration was approved by my instructor [CONFIRM: date].
+**Teammate contributions:** Yifan (GitHub `wangyifan0435-cmd`) contributed the student course-upload feature ("+ Add a course", Add files, Remove this course), default guardrails for student-added courses, and search fixes for small courses and long Word or text files, through pull request #1, which I reviewed and merged on November 23, 2026. This matches `CONTRIBUTORS.md` and the Git history. Collaboration was approved by my instructor.
 
 I reviewed the AI-generated work, tested it, and take responsibility for everything submitted.
