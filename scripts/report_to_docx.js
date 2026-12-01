@@ -1,4 +1,5 @@
-// Converts the report markdown (headings, paragraphs, bullets, pipe tables, blockquotes) into a Word document.
+// Converts markdown (headings, paragraphs, bullets, checkboxes, pipe tables, blockquotes, *italic*, ---) into a Word
+// document. Used for the report and the presentation notes; the title comes from the first file's "# " heading.
 const fs = require("fs");
 const path = require("path");
 // Needs the docx package once: npm install docx@9.5.1
@@ -13,14 +14,15 @@ const VIOLET = "5B21B6";
 const CONTENT_W = 9360; // US Letter, 1" margins
 
 function runs(text, base = {}) {
-  // **bold**, `code`, [CONFIRM: ...] (highlighted so it can't be missed)
+  // **bold**, *italic*, `code`, [CONFIRM: ...] (highlighted so it can't be missed)
   const out = [];
-  const re = /(\*\*[^*]+\*\*|`[^`]+`|\[CONFIRM[^\]]*\])/g;
+  const re = /(\*\*[^*]+\*\*|\*[^*\s][^*]*?\*|`[^`]+`|\[CONFIRM[^\]]*\])/g;
   let last = 0, m;
   while ((m = re.exec(text))) {
     if (m.index > last) out.push(new TextRun({ text: text.slice(last, m.index), font: FONT, ...base }));
     const t = m[0];
     if (t.startsWith("**")) out.push(new TextRun({ text: t.slice(2, -2).replace(/`/g, ""), bold: true, font: FONT, ...base }));
+    else if (t.startsWith("*")) out.push(new TextRun({ text: t.slice(1, -1), italics: true, font: FONT, ...base }));
     else if (t.startsWith("`")) out.push(new TextRun({ text: t.slice(1, -1), font: "Consolas", size: 20, ...base }));
     else out.push(new TextRun({ text: t.replace(/`/g, ""), bold: true, shading: { type: ShadingType.CLEAR, color: "auto", fill: "FEF08A" }, font: FONT, ...base }));
     last = m.index + t.length;
@@ -32,7 +34,9 @@ function runs(text, base = {}) {
 function table(lines) {
   const rows = lines.filter((l) => !/^\|\s*-/.test(l)).map((l) => l.trim().replace(/^\||\|$/g, "").split("|").map((c) => c.trim()));
   const n = rows[0].length;
-  const lens = Array.from({ length: n }, (_, i) => Math.max(...rows.map((r) => Math.min((r[i] || "").length, 60)), 6));
+  // Share the width by text length, but never narrower than a column's longest word, so no word is split.
+  const longestWord = (i) => Math.max(...rows.map((r) => Math.max(0, ...(r[i] || "").replace(/[*`]/g, "").split(/\s+/).map((w) => w.length))));
+  const lens = Array.from({ length: n }, (_, i) => Math.max(...rows.map((r) => Math.min((r[i] || "").length, 60)), Math.ceil(longestWord(i) * 1.7) + 2, 6));
   const total = lens.reduce((a, b) => a + b, 0);
   const widths = lens.map((l) => Math.floor((CONTENT_W * l) / total));
   widths[n - 1] += CONTENT_W - widths.reduce((a, b) => a + b, 0);
@@ -72,6 +76,9 @@ function convert(md) {
       border: { left: { style: BorderStyle.SINGLE, size: 18, color: "F59E0B", space: 8 } },
       spacing: { after: 160 }, children: runs(l.slice(2), { color: "78350F" }),
     }));
+    else if (/^-{3,}\s*$/.test(l)) out.push(new Paragraph({ border: { bottom: { style: BorderStyle.SINGLE, size: 6, color: "D9D4EA", space: 4 } }, spacing: { after: 200 }, children: [] }));
+    else if (/^\s*- \[[ xX]\] /.test(l)) out.push(new Paragraph({ indent: { left: 360, hanging: 360 }, spacing: { after: 80 },
+      children: [new TextRun({ text: /\[[xX]\]/.test(l) ? "☑  " : "☐  ", font: "Segoe UI Symbol", size: 24 }), ...runs(l.replace(/^\s*- \[[ xX]\] /, ""))] }));
     else if (/^\s*- /.test(l)) out.push(new Paragraph({ numbering: { reference: "bullets", level: 0 }, spacing: { after: 60 }, children: runs(l.replace(/^\s*- /, "")) }));
     else out.push(new Paragraph({ spacing: { after: 140 }, children: runs(l) }));
   }
@@ -87,7 +94,7 @@ mdPaths.forEach((p, idx) => {
 // Section 7 in the report points to the separate file; it is appended here, so drop that pointer line.
 const doc = new Document({
   creator: "Taylor Pitchell",
-  title: "Student Success Assistant: MOS 2198A Final Project",
+  title: ((fs.readFileSync(mdPaths[0], "utf8").match(/^# (.+)$/m) || [])[1] || "Student Success Assistant").replace(/[*`]/g, ""),
   styles: {
     default: { document: { run: { font: FONT, size: 22 }, paragraph: { spacing: { line: 276 } } } },
     paragraphStyles: [
