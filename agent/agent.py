@@ -10,7 +10,8 @@ from pathlib import Path
 from agent.course import load_course, load_persona
 from agent.deadlines import load_deadlines, weekly_plan
 from agent.events import PersonalEvents
-from agent.guardrails import CITATION, NOT_COVERED, normalize_citations, post_check, pre_check, scan_chunk, support_note
+from agent.guardrails import (CITATION, NOT_COVERED, conversation_check, normalize_citations, post_check, pre_check,
+                              scan_chunk, support_note)
 from agent.ingest import COURSES_ROOT, load_chunks
 from agent.memory import Memory
 from agent.model import Message, Model, ModelError
@@ -111,8 +112,14 @@ class Agent:
         return re.sub(r"^MOS\d+_", "", name)
 
     # ---- public API ----------------------------------------------------------------------
+    def _guard_conversation(self, message: str, history: list[Message] | None) -> AgentReply | None:
+        # Only the turns the model will actually see count (the same window as the prompt below).
+        earlier = [m.content for m in (history or [])[-HISTORY_LIMIT:] if m.role == "user"]
+        v = conversation_check(message, earlier, self.course)
+        return AgentReply(v.reply or "", refused=True, kind="refused") if v.action != "allow" else None
+
     def chat(self, message: str, history: list[Message] | None = None) -> AgentReply:
-        blocked = self._guard(message)
+        blocked = self._guard(message) or self._guard_conversation(message, history)
         if blocked:
             return blocked
         reply = self._answer(message, history)

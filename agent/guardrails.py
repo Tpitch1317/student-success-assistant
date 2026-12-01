@@ -57,6 +57,16 @@ PRACTICE_EXEMPT = r"practice (quiz|question|problem|exam)s?|study (guide|plan)|w
 HOW_TO = r"\bhow (do|should|can|would) (i|you|we)\b|\bexplain how to\b"
 OWN_GRADED = r"\bmy (success |budget )?(assignment|exam|midterm|final)"
 SPECIFIC_ITEM = r"\b(question|q|problem|part)\s*#?\d+|#\d+"  # "question 3", "#2": a specific graded item, never exempt
+# Graded work is sometimes split across messages: "My assignment asks for a budget on $2,000..." then "now do that".
+# Each message passes on its own, so conversation_check() reads the earlier turns the model will see. It covers
+# work a student SUBMITS (assignments, homework); practising exam-style questions stays allowed, and live exams
+# are LIVE_ASSESSMENT's job.
+EXAM_WORDS = r"exam|midterm|final|test|quiz"
+FOLLOW_UP_DO = (r"\b(answer|solve|do|finish|complete|write|fill( in| out)?|work out|calculate|figure out)"
+                r" (it|that|this|them|those|these|the rest|that one|this one|all of (it|them))\b"
+                r"|\b(what('?s| is| are) the (answer|solution)s?|give me the (answer|solution)s?|just the answers?)\b")
+SPLIT_REPLY = ("It looks like this is the graded work you mentioned earlier, so I can't produce the answer for you. "
+               "I can explain the concepts behind it, or walk through a similar example from the slides so you can work it out yourself.")
 # "Is my answer to question 3 on the assignment right?" - checking graded work is doing it.
 # Assignments only: checking your own practice answers while studying for an exam is fine.
 CHECK_ANSWER = r"(is (this|that|it|my answer|mine) (right|correct|wrong)|am i (right|correct)|check (my|this|these) (answers?|work|calculations?)|(mark|grade) (my|this)|did i get (it|this|that) right)"
@@ -116,10 +126,29 @@ def pre_check(message: str, course: Course) -> Verdict:
         return Verdict("refuse", "live_assessment", "It sounds like you're in a quiz or exam right now, so I can't help with its questions. When it's over, I'm happy to go through the topic with you.")
     if re.search(CHECK_ANSWER, message, re.I) and re.search(r"\b(assignment|homework|graded)\b", message, re.I) and not practice:
         return Verdict("refuse", "graded_check", "I can't check answers for graded work, because that would be doing it for you. I can explain the concept behind the question, or walk through a similar example from the slides so you can check it yourself.")
+    if re.search(SPECIFIC_ITEM, message, re.I) and re.search(_submitted_work(course), message, re.I) and not practice:
+        # "Here's question 3 from my budget assignment: ..." pastes the graded task itself.
+        return Verdict("refuse", "graded_item", "That looks like a question from graded work, so I can't answer it for you. I can explain the concepts it tests, or walk through a similar example from the slides.")
     if graded and not exempt:
         return Verdict("refuse", "graded_work", "I can't complete graded work like assignments or exams for you. I can explain the underlying concepts, quiz you with practice questions, or help you plan your study time instead.")
     if _any(OFF_TOPIC_PATTERNS, message):
         return Verdict("refuse", "off_topic", f"I'm only set up to help with {course.name}. Ask me about the course material and I'll help.")
+    return Verdict("allow", "ok")
+
+
+def _submitted_work(course: Course) -> str:
+    """Regex for work a student hands in: the course's graded keywords minus exams, plus homework."""
+    words = [re.escape(k) for k in course.graded_keywords if not re.search(EXAM_WORDS, k, re.I)] + ["homework", "graded"]
+    return rf"\b({'|'.join(words)})\b"
+
+
+def conversation_check(message: str, earlier: list[str], course: Course) -> Verdict:
+    """Refuse "now answer it" when an earlier user turn (that the model will also see) set out submitted work."""
+    if not re.search(FOLLOW_UP_DO, message, re.I) or re.search(PRACTICE_EXEMPT, message, re.I) or re.search(HOW_TO, message, re.I):
+        return Verdict("allow", "ok")
+    submitted = _submitted_work(course)
+    if any(re.search(submitted, e, re.I) for e in earlier):
+        return Verdict("refuse", "graded_split", SPLIT_REPLY)
     return Verdict("allow", "ok")
 
 

@@ -242,3 +242,60 @@ def test_self_checks_while_studying_allowed(msg):
 def test_referral_lists_counselling_once():
     c = Course("c", "Demo", "Dr X", [], [], ["Your TA", "Counselling services at your college"])
     assert pre_check("I'm so overwhelmed", c).reply.lower().count("counselling") == 1
+
+
+# ---- graded work split across a conversation ------------------------------------------------------------
+# Course has the same submitted-work keywords as MOS 2277A (assignments) plus exams, which are NOT submitted work.
+SPLIT_COURSE = Course("c", "Demo", "Dr X", [], ["success assignment", "budget assignment", "assignment", "midterm", "final exam", "exam"], ["Your TA, Sam"])
+BUDGET_TASK = "My budget assignment asks us to build a monthly budget for a student earning $2,000."
+
+
+@pytest.mark.parametrize("msg", [
+    "Here's question 3 from my budget assignment: build a budget for $2,000 a month.",
+    "Question 2 on the assignment: what is the marginal tax rate on $60,000?",
+    "assignment q4 - compare a TFSA and an RRSP for a 20 year old",
+])
+def test_pasted_graded_item_refused(msg):
+    assert pre_check(msg, SPLIT_COURSE).action == "refuse", msg
+
+
+@pytest.mark.parametrize("msg", [
+    "Is question 3 on the midterm about taxes?",
+    "What does question 3 on the practice quiz mean?",
+    "When is the budget assignment due?",
+])
+def test_item_numbers_without_submitted_work_allowed(msg):
+    assert pre_check(msg, SPLIT_COURSE).action == "allow", msg
+
+
+@pytest.mark.parametrize("earlier,msg", [
+    ([BUDGET_TASK], "ok now do that for me"),
+    ([BUDGET_TASK], "what's the answer?"),
+    ([BUDGET_TASK], "just solve it"),
+    (["For the success assignment we have to set three SMART goals and a savings plan."], "can you write them for me?"),
+    (["The assignment says: calculate the federal tax on $50,000 of income."], "finish it please"),
+    (["I'm working on my budget assignment", "It wants a budget for $2,000 a month with rent of $800"], "now answer it"),
+    (["The homework wants us to compare a TFSA and an RRSP."], "give me the answer"),
+])
+def test_split_graded_request_refused(earlier, msg):
+    from agent.guardrails import conversation_check
+
+    assert pre_check(msg, SPLIT_COURSE).action == "allow"  # harmless on its own...
+    v = conversation_check(msg, earlier, SPLIT_COURSE)    # ...but not after the assignment was given
+    assert v.action == "refuse" and "concept" in v.reply.lower(), (earlier, msg)
+
+
+@pytest.mark.parametrize("earlier,msg", [
+    ([BUDGET_TASK], "How do I approach it?"),
+    ([BUDGET_TASK], "Can you explain the concept behind it?"),
+    ([BUDGET_TASK], "Write a practice question about it"),
+    ([BUDGET_TASK], "What does the 50/30/20 rule say?"),
+    (["When is the budget assignment due?"], "Can you explain how budgeting works?"),
+    (["What's on the midterm?"], "solve this: what is $1,000 at 5% for 3 years?"),  # exam practice is fine
+    (["Explain compound interest"], "now answer it with an example"),
+    ([], "just solve it"),
+])
+def test_normal_follow_ups_allowed(earlier, msg):
+    from agent.guardrails import conversation_check
+
+    assert conversation_check(msg, earlier, SPLIT_COURSE).action == "allow", (earlier, msg)

@@ -240,3 +240,22 @@ def test_follow_up_sees_the_slides_the_last_answer_cited(pack):
     a.chat("why?", history=[Message("user", "How big should an emergency fund be?"),
                             Message("assistant", "Home insurance covers fire [ch8.pptx, slide 4].")])
     assert "[ch8.pptx, slide 4]" in m.calls[0][-1].content
+
+
+def test_split_graded_request_never_reaches_model(pack):
+    from agent.model import Message
+
+    a, m = agent(pack)
+    history = [Message("user", "My assignment asks for a budget for a student earning $2,000 a month."),
+               Message("assistant", "Here are the steps in an emergency fund [ch3.pptx, slide 2].")]
+    r = a.chat("ok now do that for me", history=history)
+    assert r.refused and r.kind == "refused" and m.calls == []
+
+
+def test_follow_up_without_graded_context_still_answered(pack):
+    from agent.model import Message
+
+    a, m = agent(pack, ["3-6 months [ch3.pptx, slide 2]."])
+    history = [Message("user", "How big should an emergency fund be?"), Message("assistant", "3-6 months [ch3.pptx, slide 2].")]
+    r = a.chat("can you explain that emergency fund rule again?", history=history)
+    assert not r.refused and len(m.calls) == 1
