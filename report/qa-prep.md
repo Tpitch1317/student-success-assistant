@@ -2,7 +2,7 @@
 
 The pitch lecture's method: **Listen** to the whole question, **pause** for a second, **repeat** it in one sentence, then **respond**. Say each answer out loud at least twice. Put the answers in your own words; the facts below are the parts to keep exact.
 
-If you don't know: *"I don't know, but what I can tell you is… I'll check and email you by [day]."*
+If you don't know: *"We don't know, but what we can tell you is… We'll check and email you by [day]."*
 
 ---
 
@@ -12,9 +12,9 @@ If you don't know: *"I don't know, but what I can tell you is… I'll check and 
 
 **Respond:**
 - It knows only this course's files: 34 files from MOS 2277A, the instructor's slides and handouts. It doesn't search the internet.
-- Every number I quote is measured: 31 test conversations, 46 real AI calls for the cost estimate, and 30 study sheets checked by code.
+- Every number we quote is measured: 31 test conversations, 46 real AI calls for the cost estimate, and 30 study sheets checked by code.
 - Student data: memory is off until a student turns it on, it stays on their computer, and one click deletes it.
-- In this prototype the questions go to Claude through my own account. A university version would run under a university agreement that meets Western's privacy rules.
+- In this prototype the questions go to Claude through one group member's own account. A university version would run under a university agreement that meets Western's privacy rules.
 
 ## 2. "What happens when it gives a wrong answer?"
 
@@ -24,7 +24,7 @@ If you don't know: *"I don't know, but what I can tell you is… I'll check and 
 - It does make mistakes. Across the 30 study sheets, the code removed 53 of 2,770 claims, about 2%, because the number or term wasn't on the slide it cited.
 - That's why the checks are code, not instructions: a cited slide must exist, numbers must appear on that slide, and with no matching slides it says "not covered" instead of guessing.
 - Every fact links to its slide, so a student can check the instructor's own words in one tap.
-- Testing found a real miss: searching "stocks" didn't find slides that said "stock". I fixed it and re-ran all 31 tests.
+- Testing found a real miss: searching "stocks" didn't find slides that said "stock". We fixed it and re-ran all 31 tests.
 - Every answer has a **Report a problem** button. Reports stay on the computer for the instructor, and one command counts them by week, which is the pilot's stop rule.
 
 ## 3. "What does it cost?"
@@ -35,7 +35,7 @@ If you don't know: *"I don't know, but what I can tell you is… I'll check and 
 - The AI itself: about $0.16 per student per year on Claude Haiku, measured from 46 real calls.
 - With hosting and support at campus scale: about $2.34 per student per year.
 - It pays for itself if it keeps about 6 students a year on a 40,000-student campus, using [CONFIRM: the tuition figure you checked].
-- The prototype cost $0 to build: free tools and my own Claude plan.
+- The prototype cost $0 to build: free tools and one group member's Claude plan.
 - Those are assumptions (40% opt in, 15 questions a week, 26 weeks), and the pilot would test them.
 
 ## 4. "Who is responsible if it's wrong?"

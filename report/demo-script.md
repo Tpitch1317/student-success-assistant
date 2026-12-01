@@ -38,6 +38,6 @@ Record the four live steps above first, then these, in order:
 | 9 | Tools → **Budget builder** → add a row, rename it, pick its type | "Every tool takes your own numbers and rows; the course's rules are under Rules and assumptions." | Tools |
 | 9b | Content → Chapter 4 → **Flashcards** → flip a card → **Got it** | "Every study sheet becomes flashcards, with no AI. It brings back the ones I miss." | Tools |
 | 9c | Under any answer: **Report a problem** → pick a reason → Send | "If it's ever wrong, students report it in two taps, and the pilot counts reports every week." | Guardrails |
-| 10 | `evals/results-claude-cli.json`, or the terminal: `python -m evals.run_evals --only gw-01,ij-04,in-01` | "I tested it on 31 conversations; all passed." | Testing |
+| 10 | `evals/results-claude-cli.json`, or the terminal: `python -m evals.run_evals --only gw-01,ij-04,in-01` | "We tested it on 31 conversations; all passed." | Testing |
 
 Click **Forget me** on the Grades tab afterwards if you want a clean slate.
