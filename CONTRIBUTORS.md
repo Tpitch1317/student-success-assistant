@@ -1,5 +1,8 @@
 # Contributors
 
+A group project for MOS 2198A.
+
+
 - Taylor: project owner; design, scope, decisions, review.
 - Claude Code (AI): code generation, tests, drafting (declared in the AI use statement).
 - Yifan (wangyifan0435-cmd): student course upload ("+ Add a course", Add files, Remove this course), with
@@ -9,3 +12,5 @@
   "Remove this course" works) and guardrail fixes so ordinary finance questions ("panic selling", "what you give
   up", the insurance suicide clause) are no longer refused, while distress and crisis messages are still referred.
   Built with Claude Code (AI) generating the code and tests; Spencer chose the fixes, reviewed and tested them.
+  Also signed chat history, so only conversation turns the server produced reach the model.
+- Yasamin: [CONFIRM: Yasamin's contribution].

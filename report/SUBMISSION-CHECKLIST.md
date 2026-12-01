@@ -9,7 +9,7 @@
 - [ ] Record a backup screen video of the demo (report/demo-script.md) in case the classroom network fails.
 
 ## The report
-- [ ] Fill every [CONFIRM] (student number, your statistic and tuition figure with sources, terms check, other AI tools, your and your teammate's contributions).
+- [ ] Fill every [CONFIRM] (everyone's full names and student numbers, the statistic and tuition figure with sources, terms check, other AI tools, and each member's line in the contributions table, including Yasamin's).
 - [ ] Rewrite it in your own words; delete the yellow "Draft" box.
 - [ ] Regenerate the Word file if you edited the markdown: `node scripts/report_to_docx.js report/Student-Success-Assistant-Report.docx report/report.md report/ai_use_statement.md` (needs `npm install docx@9.5.1` once). If you edit in Word instead, the Word file is the master.
 

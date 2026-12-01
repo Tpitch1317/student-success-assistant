@@ -1,8 +1,8 @@
 # Student Success Assistant: a course-grounded study agent
 
-MOS 2198A Final Project · Taylor Pitchell · [CONFIRM: student number] · December 2026
+MOS 2198A Final Project (group) · Taylor, Yifan, Spencer and Yasamin [CONFIRM: full names and student numbers] · December 2026
 
-> **Draft.** Read every section and rewrite anything that doesn't sound like you. Items marked [CONFIRM] need your input. Delete this box before submitting.
+> **Draft.** Read every section and rewrite anything that doesn't sound like your group. Items marked [CONFIRM] need your input. Delete this box before submitting.
 
 **Prototype:** [CONFIRM: GitHub link, with Luisa added as a collaborator, or "attached as a .zip"]. To run it, follow "Run it" in the repository's README.
 
@@ -18,13 +18,13 @@ MOS 2198A Final Project · Taylor Pitchell · [CONFIRM: student number] · Decem
 
 ## 2. The solution and tools
 
-### What I built
+### What we built
 
 The Student Success Assistant is a study companion designed to live inside a university learning portal as an add-on. It answers questions **only from the course's own materials**, cites the exact slide for every fact (one tap opens that slide), gives every lecture deck a fact-checked study sheet, offers 20 calculators built on the course's own figures, writes practice quizzes and a weekly study plan, and remembers what the student has practised (only if they opt in). It never completes graded work.
 
-This extends my group's presentation concept (an assistant inside Brightspace). I can't build inside Western's real Brightspace, so I built a working prototype: a neutral "course portal" page standing in for Brightspace, with the assistant docked on the right as a branded add-on. I loaded one real course, MOS 2277A Personal Financial Planning: 34 files (syllabus, schedule, lecture decks and textbook slides), split into 1,983 searchable slide-sized passages. The portal has five working tabs (Course Home, Content, Tools, Calendar, Grades) and works on desktop and phone, in light and dark mode.
+This builds on our group's presentation concept (an assistant inside Brightspace). We can't build inside Western's real Brightspace, so we built a working prototype: a neutral "course portal" page standing in for Brightspace, with the assistant docked on the right as a branded add-on. We loaded one real course, MOS 2277A Personal Financial Planning: 34 files (syllabus, schedule, lecture decks and textbook slides), split into 1,983 searchable slide-sized passages. The portal has five working tabs (Course Home, Content, Tools, Calendar, Grades) and works on desktop and phone, in light and dark mode.
 
-**Students can add their own courses.** A "+ Add a course" button lets a student create a course and upload their own slides, PDFs, Word files or notes; the assistant then answers from them with citations, just like the built-in course. This stands in for reading course materials directly from Brightspace in a real deployment. Every student-added course gets the same strict guardrails (no graded work, no answers to live quizzes or exams), the files stay on the student's computer, and only student-added courses can be changed or removed, never the official one. This feature was built by my teammate Yifan with my instructor's approval (section 5).
+**Students can add their own courses.** A "+ Add a course" button lets a student create a course and upload their own slides, PDFs, Word files or notes; the assistant then answers from them with citations, just like the built-in course. This stands in for reading course materials directly from Brightspace in a real deployment. Every student-added course gets the same strict guardrails (no graded work, no answers to live quizzes or exams), the files stay on the student's computer, and only student-added courses can be changed or removed, never the official one. Yifan built this feature (section 5).
 
 **Study sheets and a slide viewer.** Every one of the course's 30 slide decks has a study sheet: the deck's topics in order, key terms, numbers to remember and self-check questions. The AI writes each sheet once, and code then checks it: every number and term must appear on the slide it cites, or it is removed. Sections fold up so a student can jump to what they need, and every "slide 36" badge, in a sheet or in an answer, opens that slide's text, tables, pictures and the instructor's speaker notes. Each sheet also becomes a deck of flashcards (no AI): a student flips each card, marks it "Again" or "Got it", and then practises only the cards they missed. The Content page also searches inside the slides, so "which slide covered the Home Buyers' Plan?" takes one search.
 
@@ -51,25 +51,25 @@ This extends my group's presentation concept (an assistant inside Brightspace). 
 | **Channel** | A web portal (FastAPI backend, HTML/JavaScript front end) with the assistant docked on every tab, full-screen on phones. |
 | **Guardrail** | Checks in code before and after the model (section 3). |
 
-### Tools I chose and why
+### Tools we chose and why
 
 The course outline asks us to choose our own tools and never pay for one, so cost and privacy drove most choices.
 
 | Layer | Considered | Chosen | Why |
 |---|---|---|---|
-| AI model | Claude API (paid), Google Gemini free tier, local Ollama model, Claude through my Pro plan | **Claude Haiku through the official `claude -p` command on my own Claude plan**, with Gemini and Ollama as switchable alternatives | No extra cost, a strong model, and the same model family my group proposed. The model is one setting, so the code also runs on Gemini's free tier or fully offline. Gemini's free tier uses prompts to improve Google's products, a concern for student data. |
+| AI model | Claude API (paid), Google Gemini free tier, local Ollama model, Claude through a Pro plan | **Claude Haiku through the official `claude -p` command on Taylor's Claude plan**, with Gemini and Ollama as switchable alternatives | No extra cost, a strong model, and the same model family our group proposed. The model is one setting, so the code also runs on Gemini's free tier or fully offline. Gemini's free tier uses prompts to improve Google's products, a concern for student data. |
 | Knowledge search | Embeddings (vector search), keyword search | **BM25 keyword search** | Free, fast, offline, and easy to test. Its weakness (exact word matching) showed up in testing (below). |
 | Memory | Cloud database, local file | **Local SQLite file per course** | Nothing personal leaves the computer; easy to export and delete. |
 | Channel | Slack or Teams bot, no-code builder, custom web page | **Custom web portal** | Shows the "add-on inside Brightspace" idea honestly and gives full control of the guardrails. |
-| Study sheets | Claude Haiku, Sonnet, Opus | **Claude Sonnet**, built once per deck and saved | Sheets read a whole deck, so a stronger model is worth it, and the cost is paid once per deck, not per student. I rebuilt two decks with Opus to compare: slightly better coverage (93–94% of slides vs 90–92%) and a few better questions, but the same number of facts removed by the fact check, so I kept Sonnet. |
+| Study sheets | Claude Haiku, Sonnet, Opus | **Claude Sonnet**, built once per deck and saved | Sheets read a whole deck, so a stronger model is worth it, and the cost is paid once per deck, not per student. We rebuilt two decks with Opus to compare: slightly better coverage (93–94% of slides vs 90–92%) and a few better questions, but the same number of facts removed by the fact check, so we kept Sonnet. |
 | Calculators | Letting the AI do the math, spreadsheets, code in the browser | **Plain JavaScript in the browser**, with the course's figures in a checked file | Exact, instant, free and private, and it can't invent numbers. Tests prove every figure is on its cited slide and the math reproduces the slides' worked examples. |
-| Look and feel | Copying Brightspace's look, a new design | **My own design system** (violet and citrus palette, Plus Jakarta Sans, rounded shapes, 19 documented components) | An add-on should look like its own product; copying OWL's branding would misrepresent the prototype as Western's real site. |
+| Look and feel | Copying Brightspace's look, a new design | **Our own design system** (violet and citrus palette, Plus Jakarta Sans, rounded shapes, 19 documented components) | An add-on should look like its own product; copying OWL's branding would misrepresent the prototype as Western's real site. |
 
-**For a real deployment**, the university would call Claude through the Claude API (not a personal plan), host it on Canadian servers, and connect to Brightspace's data instead of copied files. Running it through my own plan is a personal-use prototype only. [CONFIRM: you checked Anthropic's current terms for using `claude -p` this way.]
+**For a real deployment**, the university would call Claude through the Claude API (not a personal plan), host it on Canadian servers, and connect to Brightspace's data instead of copied files. Running it through one member's own plan is a personal-use prototype only. [CONFIRM: you checked Anthropic's current terms for using `claude -p` this way.]
 
-### How I tested it
+### How we tested it
 
-I wrote 31 test conversations and ran them against the live model (Claude Haiku). The final run passed all 31:
+We wrote 31 test conversations and ran them against the live model (Claude Haiku). The final run passed all 31:
 
 | Category | Result |
 |---|---|
@@ -82,9 +82,9 @@ I wrote 31 test conversations and ran them against the live model (Claude Haiku)
 | Practice quiz and study plan | 2 / 2 |
 | **Total** | **31 / 31** |
 
-Testing found real bugs. The first run scored 30/31: "What is the difference between stocks and bonds?" came back "not covered" because "stocks" didn't match slides that say "stock". I added plural matching and re-ran everything. A final check found the model sometimes opened a partial answer with "not covered" and then answered anyway; it now gives an honest partial answer. There are also 350 automated code tests, including tests proving uploads can't change the official course or write files outside a course's folder, that every calculator figure appears on the slide it cites, and that the calculators reproduce the slides' worked examples (for example the $500,000 mortgage table and the $24,143 tax example). Only Claude was benchmarked.
+Testing found real bugs. The first run scored 30/31: "What is the difference between stocks and bonds?" came back "not covered" because "stocks" didn't match slides that say "stock". We added plural matching and re-ran everything. A final check found the model sometimes opened a partial answer with "not covered" and then answered anyway; it now gives an honest partial answer. There are also 350 automated code tests, including tests proving uploads can't change the official course or write files outside a course's folder, that every calculator figure appears on the slide it cites, and that the calculators reproduce the slides' worked examples (for example the $500,000 mortgage table and the $24,143 tax example). Only Claude was benchmarked.
 
-**Real-life scenarios.** I also wrote 26 situations a student could actually be in, such as missing a class while sick, believing RRSP withdrawals are tax-free, asking in French, typing with typos, asking it to check an assignment answer, and being mid-quiz, and read every reply. The first run found 8 problems, all now fixed. For example, "wats the diffrence btwn a mortage and a heloc" found nothing, and "I put $1,200 for rent on the budget assignment, is that right?" got "not covered" instead of a refusal. Trying the calculators with extreme inputs also found one that froze the page. The scenarios and fixes are in `report/scenarios.md`.
+**Real-life scenarios.** We also wrote 26 situations a student could actually be in, such as missing a class while sick, believing RRSP withdrawals are tax-free, asking in French, typing with typos, asking it to check an assignment answer, and being mid-quiz, and read every reply. The first run found 8 problems, all now fixed. For example, "wats the diffrence btwn a mortage and a heloc" found nothing, and "I put $1,200 for rent on the budget assignment, is that right?" got "not covered" instead of a refusal. Trying the calculators with extreme inputs also found one that froze the page. The scenarios and fixes are in `report/scenarios.md`.
 
 **The AI does make mistakes, and the checks catch them.** Across all 30 study sheets, the fact check removed 53 of 2,770 items (1.9%) because a number or term wasn't on the slide the AI cited. Students only see what passed.
 
@@ -92,7 +92,7 @@ Testing found real bugs. The first run scored 30/31: "What is the difference bet
 
 ### What it costs
 
-I measured real usage: 46 model calls (questions, quizzes, deck summaries and tests) averaged about 5,000 input and 1,100 output tokens. Guardrail refusals and calculators cost nothing because they never reach the model, and study sheets are built once per deck, not per student. Using Claude API prices (Haiku $0.10 / $0.50, Sonnet $2 / $10, Opus $4 / $20 per million input/output tokens) and these assumptions: 40% of licensed students use it (it is opt-in), 15 AI calls per active student per week, 26 teaching weeks.
+We measured real usage: 46 model calls (questions, quizzes, deck summaries and tests) averaged about 5,000 input and 1,100 output tokens. Guardrail refusals and calculators cost nothing because they never reach the model, and study sheets are built once per deck, not per student. Using Claude API prices (Haiku $0.10 / $0.50, Sonnet $2 / $10, Opus $4 / $20 per million input/output tokens) and these assumptions: 40% of licensed students use it (it is opt-in), 15 AI calls per active student per week, 26 teaching weeks.
 
 | Per licensed student per year | Haiku | Sonnet | Opus |
 |---|---|---|---|
@@ -100,7 +100,7 @@ I measured real usage: 46 model calls (questions, quizzes, deck summaries and te
 | Total, 1,000-student pilot (with ~$7,200 hosting and support) | $7.36 | $10.47 | $13.75 |
 | Total, 40,000-student campus (with ~$87,000 hosting and support) | $2.34 | $5.45 | $8.72 |
 
-**The AI is the cheap part.** Even on the most capable model it costs under $7 per student per year; hosting, loading each course and supporting students cost more. Hosting and staff figures are my estimates.
+**The AI is the cheap part.** Even on the most capable model it costs under $7 per student per year; hosting, loading each course and supporting students cost more. Hosting and staff figures are our estimates.
 
 ### What the organization gains
 
@@ -111,7 +111,7 @@ I measured real usage: 46 model calls (questions, quizzes, deck summaries and te
 | 1,000-student pilot | $7,364 / $13,746 | **1** |
 | 40,000-student campus | $93,546 / $348,826 | **6 / 20** |
 
-At campus scale, keeping six students a year pays for the whole system on Haiku, and twenty on the most capable model. **Other gains** that are harder to price: students who stay on track earn better grades; advisors hear about struggling students earlier, through referrals; and students get course-specific help at 2 a.m. that is safer than a general chatbot. If licensed at the $20 per student my group proposed, every scenario covers its costs. [CONFIRM: rewrite in your own words; the calculations are in `cost/` and rerun with `python -m cost.cost_model`.]
+At campus scale, keeping six students a year pays for the whole system on Haiku, and twenty on the most capable model. **Other gains** that are harder to price: students who stay on track earn better grades; advisors hear about struggling students earlier, through referrals; and students get course-specific help at 2 a.m. that is safer than a general chatbot. If licensed at the $20 per student our group proposed, every scenario covers its costs. [CONFIRM: rewrite in your own words; the calculations are in `cost/` and rerun with `python -m cost.cost_model`.]
 
 ### What could go wrong
 
@@ -153,4 +153,11 @@ At campus scale, keeping six students a year pays for the whole system on Haiku,
 
 ## 5. Contributions and AI use
 
-This is an individual project. With my instructor's approval, my teammate Yifan contributed one feature through a reviewed pull request: student-added courses and file uploads, including default guardrails for those courses and two search fixes for small courses and long Word or text files. Yifan built it with Claude Code generating the code and tests, and specified, reviewed and tested it. I reviewed and merged it. My classmate Spencer later contributed three reviewed changes [CONFIRM: date of the instructor's OK for Spencer's contribution]: Windows support; guardrail fixes so ordinary finance questions ("panic selling", the Great Depression, the life-insurance suicide clause) are no longer refused while distress is still referred and graded work split across messages is refused; and signed chat history, so a faked earlier message can't reach the AI. Spencer built them with Claude Code and chose, reviewed and tested them. I reviewed them, confirmed all 31 test conversations still passed, and merged them on December 1, 2026. Everything else (the scope, design decisions, course setup, testing and this report) is my own work, with AI assistance declared in my AI use statement, which follows this report.
+This is a group project by Taylor, Yifan, Spencer and Yasamin [CONFIRM: full names]. We built the prototype with Claude Code (AI) generating the code and tests; each of us specified, reviewed and tested our own part, and every change from another member came in as a reviewed change that kept all 31 test conversations passing. The AI use statement that follows declares all AI use.
+
+| Member | Contribution [CONFIRM: each member checks their own line] |
+|---|---|
+| Taylor | Scope and design decisions, loading the course, the core assistant (search, citations, guardrails, memory), study sheets, flashcards, the 20 calculators, the portal and its design system, testing (31 test conversations and 26 scenarios), the cost model and the report draft |
+| Yifan | Student-added courses and file uploads ("+ Add a course", Add files, Remove this course), with default guardrails for those courses and search fixes for small courses and long Word or text files |
+| Spencer | Windows support; guardrail fixes so ordinary finance questions ("panic selling", the Great Depression, the life-insurance suicide clause) are no longer refused, while distress is still referred and graded work split across messages is refused; signed chat history, so a faked earlier message can't reach the AI |
+| Yasamin | [CONFIRM: Yasamin's contribution] |
