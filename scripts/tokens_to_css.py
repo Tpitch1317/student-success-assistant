@@ -1,5 +1,5 @@
 import json, sys
-t = json.load(open(sys.argv[1])); font_url = sys.argv[3] if len(sys.argv) > 3 else "fonts/PlusJakartaSans-Variable.woff2"
+t = json.load(open(sys.argv[1], encoding="utf-8")); font_url = sys.argv[3] if len(sys.argv) > 3 else "fonts/PlusJakartaSans-Variable.woff2"
 themes = [x["id"] for x in t["color"]["themes"]]
 def block(theme):
     out = []
@@ -15,4 +15,4 @@ css = [f"/* {t['name']}: generated from tokens.json */",
  "[data-theme=\"dark\"] {\n" + block("dark") + "\n}",
  ":root {\n" + "\n".join(f"  --{x['name']}: {x['value']};" for fam in ("spacing","radius") for x in t[fam]["tokens"]) +
  "\n" + "\n".join(f"  --font-{k}: {v};" for k, v in t["type"]["families"].items()) + "\n}"]
-open(sys.argv[2], "w").write("\n".join(css) + "\n")
+open(sys.argv[2], "w", encoding="utf-8").write("\n".join(css) + "\n")

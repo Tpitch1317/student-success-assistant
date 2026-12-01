@@ -91,11 +91,11 @@ def _docx(path: Path) -> list[tuple[str, str]]:
 def _html(path: Path) -> list[tuple[str, str]]:
     from bs4 import BeautifulSoup
 
-    return _parts(BeautifulSoup(path.read_text(errors="ignore"), "html.parser").get_text("\n", strip=True))
+    return _parts(BeautifulSoup(path.read_text(encoding="utf-8", errors="ignore"), "html.parser").get_text("\n", strip=True))
 
 
 def _txt(path: Path) -> list[tuple[str, str]]:
-    return _parts(path.read_text(errors="ignore"))
+    return _parts(path.read_text(encoding="utf-8", errors="ignore"))
 
 
 READERS = {".pptx": _pptx, ".pdf": _pdf, ".docx": _docx, ".html": _html, ".htm": _html, ".txt": _txt, ".md": _txt}
@@ -121,7 +121,7 @@ def ingest_course(course_id: str, root: Path = COURSES_ROOT) -> IngestReport:
         chunks += [Chunk(course_id, path.name, loc, t) for loc, t in kept]
     index = course_dir / "index"
     index.mkdir(exist_ok=True)
-    (index / "chunks.json").write_text(json.dumps([asdict(c) for c in chunks]))
+    (index / "chunks.json").write_text(json.dumps([asdict(c) for c in chunks]), encoding="utf-8")
     return IngestReport(chunks=len(chunks), files=files, skipped=skipped)
 
 
@@ -129,4 +129,4 @@ def load_chunks(course_id: str, root: Path = COURSES_ROOT) -> list[Chunk]:
     path = Path(root) / course_id / "index" / "chunks.json"
     if not path.exists():
         return []
-    return [Chunk(**d) for d in json.loads(path.read_text())]
+    return [Chunk(**d) for d in json.loads(path.read_text(encoding="utf-8"))]

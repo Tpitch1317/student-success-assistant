@@ -28,7 +28,7 @@ def load_course(course_id: str, root: Path = COURSES_ROOT) -> Course:
     path = Path(root) / course_id / "course.yaml"
     if not path.exists():
         raise FileNotFoundError(f"No course pack '{course_id}' (missing {path.name})")
-    data = yaml.safe_load(path.read_text()) or {}
+    data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
     return Course(
         id=data.get("id", course_id), name=data["name"], instructor=data.get("instructor", ""),
         grading_rules=data.get("grading_rules", []), graded_keywords=data.get("graded_keywords", []),
@@ -43,4 +43,4 @@ def list_courses(root: Path = COURSES_ROOT) -> list[Course]:
 
 
 def load_persona() -> str:
-    return PERSONA_PATH.read_text()
+    return PERSONA_PATH.read_text(encoding="utf-8")

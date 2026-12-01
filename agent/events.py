@@ -53,11 +53,11 @@ class PersonalEvents:
         self.path = Path(root) / course_id / "my_events.json"
 
     def _load(self) -> list[dict]:
-        return json.loads(self.path.read_text()) if self.path.exists() else []
+        return json.loads(self.path.read_text(encoding="utf-8")) if self.path.exists() else []
 
     def _save(self, items: list[dict]) -> None:
         self.path.parent.mkdir(parents=True, exist_ok=True)
-        self.path.write_text(json.dumps(items, indent=1))
+        self.path.write_text(json.dumps(items, indent=1), encoding="utf-8")
 
     def list(self) -> list[dict]:
         return sorted(self._load(), key=lambda e: (e["date"], e.get("time") or "99:99", e["title"]))

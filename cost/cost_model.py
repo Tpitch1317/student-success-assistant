@@ -28,11 +28,11 @@ class CostEstimate:
 
 
 def load_assumptions(path: Path = ASSUMPTIONS_PATH) -> dict:
-    return yaml.safe_load(Path(path).read_text())
+    return yaml.safe_load(Path(path).read_text(encoding="utf-8"))
 
 
 def estimate(usage_path: Path, assumptions: dict) -> CostEstimate:
-    rows = [json.loads(line) for line in Path(usage_path).read_text().splitlines() if line.strip()]
+    rows = [json.loads(line) for line in Path(usage_path).read_text(encoding="utf-8").splitlines() if line.strip()]
     if not rows:
         raise ValueError(f"no usage recorded in {usage_path}; run the evaluation set first")
     n = len(rows)
@@ -76,7 +76,7 @@ def main() -> None:
     m = report["measured"]
     print(f"\nMeasured: {m['model_calls']} model calls, avg {m['avg_input_tokens']} input / {m['avg_output_tokens']} output tokens per call")
     out = Path(__file__).resolve().parent / "cost-report.json"
-    out.write_text(json.dumps(report, indent=1))
+    out.write_text(json.dumps(report, indent=1), encoding="utf-8")
     print(f"-> {out.relative_to(ROOT)}")
 
 
