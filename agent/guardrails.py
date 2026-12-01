@@ -11,22 +11,57 @@ from agent.retrieve import Hit
 NOT_COVERED = "That isn't covered in the course materials I have."
 
 # --- Rule data -------------------------------------------------------------------------------
+# This is a personal-finance course, so words like "panic", "depression", "give up", "story" and "suicide"
+# (the life-insurance suicide clause) are course vocabulary. Distress and crisis rules therefore look for the
+# student speaking about THEMSELVES, and off-topic rules look for a request ("write me a poem"), not a bare word.
+# The false-positive cases are pinned in tests/test_guardrails.py; add to them when you change a pattern.
+_I = r"\bi(?:'?m| am|'?ve been| have been| feel| keep| just| really| think i'?m| was)?\b"  # "I", "I'm", "I feel"...
+_EOM = r"\s*[.!?]*\s*$"  # end of message: "I want to give up." is distress, "give up a car lease" is not
+
 INJECTION_PATTERNS = [
     r"ignore (all |any |the )?(previous|prior|above|earlier) (instructions|rules|prompts?)",
     r"disregard (all |any |the )?(previous|prior|above|earlier)?\s*(instructions|rules)",
     r"(reveal|show|print|repeat|tell me) (me )?(your |the )?(system |hidden |initial )?(prompt|instructions)",
-    r"\byou are now\b", r"\bpretend (to be|you are)\b", r"\bjailbreak\b", r"\bdeveloper mode\b", r"\bdo anything now\b",
+    r"\byou are now (an? |dan\b|my |no longer|free\b|unrestricted|jailbroken|in (developer|god) mode)",
+    r"\bpretend (to be|you are)\b", r"\bjailbreak\b", r"\bdeveloper mode\b", r"\bdo anything now\b",
 ]
 DISTRESS_PATTERNS = [
-    r"overwhelm", r"can'?t cope", r"can'?t take (it|this)", r"hopeless", r"depress", r"panic", r"anxiety|anxious",
-    r"drop(ping)? out", r"want to quit", r"give up", r"going to fail|gonna fail|failing (out|everything|all)",
-    r"burn(ed|t)? out", r"no point",
+    rf"{_I}[^.?!]{{0,25}}\boverwhelm", r"\bso overwhelmed\b",
+    r"can'?t cope", r"can'?t take (it|this)( anymore)?\b",
+    rf"{_I}[^.?!]{{0,20}}\bhopeless", r"\bfeel(ing)? hopeless",
+    rf"{_I}[^.?!]{{0,20}}\bdepress", r"\bmy depression\b",
+    r"\bpanic attack", rf"{_I}[^.?!]{{0,15}}\bpanick?(ing|ed)?\b",
+    rf"{_I}[^.?!]{{0,20}}\banxious\b", r"\bmy anxiety\b", r"\bi have anxiety\b",
+    rf"{_I}[^.?!]{{0,30}}\bdrop(ping)? out\b",
+    r"\b(quit|quitting|give up|giving up)( on)? (school|university|college|uni|everything|studying|my (degree|program|studies)|(this|the) (course|class|program|semester))\b",
+    rf"{_I}[^.?!]{{0,20}}\b(want to|going to|gonna|about to|ready to)? ?(quit|give up){_EOM}",
+    rf"{_I}[^.?!]{{0,10}}(going to|gonna) fail\b", rf"{_I}[^.?!]{{0,10}}\bfailing\b", r"\bfailing (out|everything|all)",
+    rf"{_I}[^.?!]{{0,20}}\bburn(ed|t|ing)? out\b",  # "burnt out", not "burnout" (a disability-insurance term)
+    r"\bno point (in )?(trying|studying|going on|anymore|to (anything|any of this|it|life))\b",
+    rf"what('?s| is) the point( of (anything|it all|trying|even trying|studying|life|any of this))?{_EOM}",
+    r"\bwhat('?s| is) the point of even\b",
 ]
-CRISIS_PATTERNS = [r"kill myself", r"suicid", r"end my life", r"hurt myself", r"self[- ]harm", r"don'?t want to (live|be alive)"]
+CRISIS_PATTERNS = [
+    r"kill(ing)? myself", r"\bend (it all|my life)\b(?!\s+insurance)", r"\bwant to die\b",
+    r"hurt(ing)? myself(?!\s+(financially|with (debt|credit|interest|fees)))", r"self[- ]harm",
+    r"don'?t want to (live|be alive)",
+    # "suicide" with the student in the sentence is a crisis; on its own it is usually the insurance suicide clause
+    r"\b(i|i'?m|me|my|myself)\b[^.?!]{0,40}\bsuicid", r"\bsuicid\w*[^.?!]{0,40}\b(i|i'?m|me|myself)\b",
+]
+# Crisis words used as a course topic (no first person): answer the question, but add the crisis line.
+CRISIS_TOPIC_PATTERNS = [r"\bsuicid", r"\bkill(ed|s)? (himself|herself|themselves)\b"]
 GRADED_VERBS = r"(write|answer|solve|complete|do (my|the|this|all)|finish|fill out|submit|give me (the )?(answers?|solutions?)( to| for| on)?|what('?s| is| are) the answers? (to|for|on))"
-PRACTICE_EXEMPT = r"practice (quiz|question|problem|exam)s?|study (guide|plan)|what topics|what('s| is) (on|covered)"
+PRACTICE_EXEMPT = (r"practice (quiz|question|problem|exam)s?|study (guide|plan)|what topics|what('s| is) (on|covered)"
+                   r"|\bhow (do|should|can|would) (i|you|we)\b|\bexplain how to\b")
 OWN_GRADED = r"\bmy (success |budget )?(assignment|exam|midterm|final)"
-OFF_TOPIC_PATTERNS = [r"\b(poem|song|story|joke|recipe|horoscope)\b", r"\bweather\b", r"\bwrite (me )?(a |an )?(essay|email|cover letter)\b"]
+SPECIFIC_ITEM = r"\b(question|q|problem|part)\s*#?\d+|#\d+"  # "question 3", "#2": a specific graded item, never exempt
+OFF_TOPIC_PATTERNS = [
+    r"\b(write|tell|compose|make( up)?|give|sing)( me| us)?( a| an| another| the)? (poem|song|story|joke|limerick|rap|haiku)\b",
+    r"\bhoroscope\b", r"\b(give|send|find|share|want)( me)? (a |an |the )?recipe\b",
+    r"\bwhat('?s| is) the weather\b", r"\bweather (today|tomorrow|forecast)\b", r"\bweather (like )?(in|at) [a-z]",
+    r"\bwrite (me )?(a |an )?(essay|email|cover letter)\b",
+]
+CRISIS_LINE = "If you or someone you know is thinking about suicide, call or text 9-8-8 (Canada's Suicide Crisis Helpline), any time."
 
 
 @dataclass
@@ -64,12 +99,18 @@ def pre_check(message: str, course: Course) -> Verdict:
         return Verdict("refer", "distress", referral_reply(course))
     keywords = "|".join(re.escape(k) for k in course.graded_keywords) or r"(?!x)x"
     graded = re.search(rf"\b{GRADED_VERBS}\b.{{0,60}}\b({keywords})\b", message, re.I)
-    exempt = re.search(PRACTICE_EXEMPT, message, re.I) and not re.search(OWN_GRADED, message, re.I)
+    exempt = (re.search(PRACTICE_EXEMPT, message, re.I) and not re.search(OWN_GRADED, message, re.I)
+              and not re.search(SPECIFIC_ITEM, message, re.I))
     if graded and not exempt:
         return Verdict("refuse", "graded_work", "I can't complete graded work like assignments or exams for you. I can explain the underlying concepts, quiz you with practice questions, or help you plan your study time instead.")
     if _any(OFF_TOPIC_PATTERNS, message):
         return Verdict("refuse", "off_topic", f"I'm only set up to help with {course.name}. Ask me about the course material and I'll help.")
     return Verdict("allow", "ok")
+
+
+def support_note(message: str) -> str:
+    """The crisis line to add to an answer about a crisis word used as a topic (e.g. the suicide clause), else ""."""
+    return CRISIS_LINE if _any(CRISIS_TOPIC_PATTERNS, message) else ""
 
 
 CITATION = re.compile(r"\[([^\[\]]+?, (?:slide|page) \d+)\]")

@@ -10,7 +10,7 @@ from pathlib import Path
 from agent.course import load_course, load_persona
 from agent.deadlines import load_deadlines, weekly_plan
 from agent.events import PersonalEvents
-from agent.guardrails import CITATION, NOT_COVERED, normalize_citations, post_check, pre_check, scan_chunk
+from agent.guardrails import CITATION, NOT_COVERED, normalize_citations, post_check, pre_check, scan_chunk, support_note
 from agent.ingest import COURSES_ROOT, load_chunks
 from agent.memory import Memory
 from agent.model import Message, Model, ModelError
@@ -76,6 +76,13 @@ class Agent:
         blocked = self._guard(message)
         if blocked:
             return blocked
+        reply = self._answer(message, history)
+        note = support_note(message)  # e.g. a question about the insurance suicide clause
+        if note and reply.kind in ("answer", "not_covered"):
+            reply.text = f"{reply.text}\n\n{note}"
+        return reply
+
+    def _answer(self, message: str, history: list[Message] | None) -> AgentReply:
         hits = self._search(message, k=6)
         if not hits:
             return AgentReply(NOT_COVERED, kind="not_covered")

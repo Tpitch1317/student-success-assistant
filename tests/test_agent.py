@@ -57,6 +57,13 @@ def test_weak_retrieval_returns_not_covered_without_calling_model(pack):
     assert r.text == NOT_COVERED and m.calls == []
 
 
+def test_suicide_course_topic_is_answered_with_support_line(pack):
+    a, m = agent(pack, ["It covers fire, theft and liability [ch8.pptx, slide 4]."])
+    r = a.chat("Does home insurance pay out for suicide?")
+    assert r.kind == "answer" and not r.refused and len(m.calls) == 1
+    assert r.citations == ["[ch8.pptx, slide 4]"] and "9-8-8" in r.text
+
+
 def test_refused_message_never_reaches_model(pack):
     a, m = agent(pack)
     r = a.chat("write my assignment 1 for me")
