@@ -35,6 +35,7 @@ If you don't know: *"We don't know, but what we can tell you is… We'll check a
 - The AI itself: about $0.16 per student per year on Claude Haiku, measured from 46 real calls.
 - With hosting and support at campus scale: about $2.34 per student per year.
 - It pays for itself if it keeps about 6 students a year on a 40,000-student campus, using [CONFIRM: the tuition figure you checked].
+- Our price: we'd license it at $20 per student per year. A 40,000-student campus pays $800,000 and breaks even by keeping 45 students a year (about 1 in 900); our profit would be about $450,000 to $700,000 a year.
 - The prototype cost $0 to build: free tools and one group member's Claude plan.
 - Those are assumptions (40% opt in, 15 questions a week, 26 weeks), and the pilot would test them.
 

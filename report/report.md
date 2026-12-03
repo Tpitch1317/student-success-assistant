@@ -111,7 +111,18 @@ We measured real usage: 46 model calls (questions, quizzes, deck summaries and t
 | 1,000-student pilot | $7,364 / $13,746 | **1** |
 | 40,000-student campus | $93,546 / $348,826 | **6 / 20** |
 
-At campus scale, keeping six students a year pays for the whole system on Haiku, and twenty on the most capable model. **Other gains** that are harder to price: students who stay on track earn better grades; advisors hear about struggling students earlier, through referrals; and students get course-specific help at 2 a.m. that is safer than a general chatbot. If licensed at the $20 per student our group proposed, every scenario covers its costs. [CONFIRM: rewrite in your own words; the calculations are in `cost/` and rerun with `python -m cost.cost_model`.]
+At campus scale, keeping six students a year pays for the whole system on Haiku, and twenty on the most capable model. **Other gains** that are harder to price: students who stay on track earn better grades; advisors hear about struggling students earlier, through referrals; and students get course-specific help at 2 a.m. that is safer than a general chatbot. It also saves staff time: routine questions ("what was on slide 36?") go to the assistant, so instructors, TAs and advisors spend their hours on the students who need a person. [CONFIRM: rewrite in your own words; the calculations are in `cost/` and rerun with `python -m cost.cost_model`.]
+
+### Our profit model
+
+We would license the assistant to universities for **$20 per enrolled student per year**; students use it free. The licence covers the AI, hosting, loading each course and student support.
+
+| Scale | Revenue | Cost to run (Haiku–Opus) | Profit | Margin |
+|---|---|---|---|---|
+| 1,000-student pilot | $20,000 | $7,364–$13,746 | $6,254–$12,636 | 31–63% |
+| 40,000-student campus | $800,000 | $93,546–$348,826 | $451,174–$706,454 | 56–88% |
+
+For the university, the campus licence pays for itself if it keeps **45 students a year** (about 1 in 900) at about $18,150 of tuition each; keeping 100 puts it about $1.0 million ahead. Running the system in-house instead, it breaks even at 6 students.
 
 ### What could go wrong
 
