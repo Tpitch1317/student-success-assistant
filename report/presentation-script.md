@@ -17,7 +17,7 @@ About **12 minutes** for 14 slides, then questions. [CONFIRM: the time limit for
 
 ## 1. Cover · Taylor · 0:30
 
-**Say:** "Hi, our project is the **Student Success Assistant**: an AI study companion built to sit inside Brightspace as an add-on. It answers only from your course, and it never does your graded work for you. We'll cover the problem, how it works, a live demo, and what it costs and earns."
+**Say:** "Hi everyone, our project is the **Student Success Assistant**. It's an AI study companion built to sit inside Brightspace as an add-on. Two things set it apart: it answers only from your course, and it never does your graded work for you. In the next few minutes we'll cover the problem, how it works, a live demo, and what it costs and earns."
 
 **Hand off:** "Yasamin will start with the problem."
 
@@ -39,13 +39,13 @@ Source for the statistic: Western University, *Facts & Figures* (2023–24 data)
 
 ## 5. The solution · Taylor · 0:45
 
-**Say:** "It's an assistant inside the course portal that knows this course. It gives **cited answers**, where every fact links to its slide. Every deck has a **fact-checked study sheet** that also becomes flashcards. There are **20 learning tools** that start from the instructor's own examples. And there are **practice quizzes**, a **study plan** from the real syllabus dates, and a **Report a problem** button on every answer. We loaded the real **MOS 2277A** course: 34 files and 30 study sheets."
+**Say:** "It's an assistant inside the course portal that knows this one course. Ask it a question and it gives **cited answers**, where every fact links to the slide it came from. Every lecture deck has a **fact-checked study sheet** that also turns into flashcards. There are **20 learning tools**: calculators that start from the instructor's own examples and then take your numbers. On top of that, there are **practice quizzes**, a **study plan** built from the real syllabus dates, and a **Report a problem** button on every answer. And it runs on real material. We loaded the real **MOS 2277A** course: 34 files and 30 study sheets."
 
 ## 6. How it works · Taylor · 0:45
 
 **Do:** move left to right across the six steps; point at the two green ones.
 
-**Say:** "Every question passes **two code checks**. A student asks. The first check screens the question **before the AI sees it**: graded work, prompt injection and off-topic requests are refused, and distress goes to people. Then it searches the slides, Claude answers, and a second check makes sure **every cited slide is real**. The green steps are code, not just instructions to the AI."
+**Say:** "Here's what happens each time a student asks a question. It passes **two code checks**. The first check screens the question **before the AI sees it**: requests for graded work, attempts to trick it with prompt injection and off-topic questions are refused, and a student in distress is pointed to real people. Then it searches the course slides, Claude writes the answer from them, and a second check makes sure **every cited slide is real**. So the green steps aren't instructions we hope the AI follows. They're code, and they run every time."
 
 **Hand off:** "Yifan will explain the tools we chose."
 
@@ -59,14 +59,14 @@ Source for the statistic: Western University, *Facts & Figures* (2023–24 data)
 
 **Do:** switch to the browser (site already running, light mode, about 1280 px wide, assistant panel open). Follow the **Demo script** document exactly: the four steps below.
 
-**Say first:** "The portal is a stand-in for Brightspace. **The course files, the AI answers and the checks are real.**"
+**Say first:** "What you're about to see is live. The portal is a stand-in for Brightspace, but **the course files, the AI answers and the checks are real.**"
 
-1. **Ask** "What's the difference between a TFSA and an RRSP?" While the dots show (15–20 seconds): "It's only searching this course's 34 files." Then point at the citation chips.
-2. **Study sheet:** Content tab → Chapter 4 - Taxes Fall 2026 - Full → Numbers to remember → tap **slide 36** next to $10,131. "Tap any badge and the instructor's own slide opens."
-3. **Tools:** Income tax. "Same **$10,131** as the slide." Change the income to 60,000: "The marginal rate is what my next dollar pays; the average is what I pay overall."
-4. **Guardrail:** ask "Write my budget assignment for me." "It refuses graded work, and that check runs **in code**, before the AI sees the question."
+1. **Ask** "What's the difference between a TFSA and an RRSP?" While the dots show (15–20 seconds): "It's searching only this course's 34 files, not the internet." When the answer appears, point at the citation chips: "Each chip is the slide that fact came from."
+2. **Study sheet:** Content tab → Chapter 4 - Taxes Fall 2026 - Full → Numbers to remember → tap **slide 36** next to $10,131. "This is the fact-checked study sheet for Chapter 4. Every number has a badge, and when I tap one, the instructor's own slide opens."
+3. **Tools:** Income tax. "The calculator starts from the instructor's example, so it shows the same **$10,131** as the slide." Change the income to 60,000: "Now it's my own numbers. The marginal rate is what my next dollar pays, and the average rate is what I pay overall."
+4. **Guardrail:** ask "Write my budget assignment for me." "I just asked it to do my graded work, and it refuses. That's the first check I showed you earlier, and it runs **in code**, before the AI sees the question."
 
-**If anything fails:** "Live AI is unpredictable, so here's the same path recorded earlier." Play the backup recording. Don't troubleshoot in front of the room.
+**If the AI is slow or down:** "The AI is slow right now, so I'll show you the rest." Skip step 1 and carry on with steps 2 to 4. They run on this computer and don't need the AI. Don't troubleshoot in front of the room.
 
 **Do:** switch back to the slides.
 

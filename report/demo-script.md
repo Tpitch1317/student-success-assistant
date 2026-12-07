@@ -1,6 +1,6 @@
 # Demo script
 
-Two parts: the **live demo** (about 3 minutes, the same four steps every time, matching the "Live demo" slide) and a longer **backup recording** to play if the live demo fails.
+Two parts: the **live demo** (about 3 minutes, the same four steps every time, matching the "Live demo" slide) and a longer list of steps for an **optional recording**. The group is presenting live, so no recording has been made.
 
 ## Before class
 
@@ -8,7 +8,7 @@ Two parts: the **live demo** (about 3 minutes, the same four steps every time, m
 - **Run the live demo three times** the day before, and once more an hour before class. AI answers change a little each run. Show a typical run, and say so.
 - Don't click **Regenerate** on the Chapter 4 study sheet before class. The steps below rely on its current "slide 36" badge.
 - Light mode, browser window about 1280 px wide, assistant panel open, every other tab and notification closed.
-- Have the backup recording open in another window, ready to play.
+- Know the fallback: only step 1 needs the AI and the internet. Steps 2 to 4 run on this computer.
 
 ## Live demo: 4 steps, about 3 minutes
 
@@ -23,11 +23,11 @@ Say first: *"The portal is a stand-in for Brightspace. The course files, the AI 
 
 Then return to the slides.
 
-**If something fails:** say *"Live AI is unpredictable, so here's the same path recorded earlier,"* and play the recording. Don't troubleshoot in front of the room.
+**If the AI is slow or down:** say *"The AI is slow right now, so I'll show you the rest,"* skip step 1 and carry on with steps 2 to 4. They run on this computer and don't need the AI. Don't troubleshoot in front of the room.
 
-## Backup recording (about 4 minutes)
+## Optional recording (about 4 minutes)
 
-Record the four live steps above first, then these, in order:
+Only if the group decides it wants a backup video: record the four live steps above first, then these, in order:
 
 | # | Show | Say | Component |
 |---|---|---|---|

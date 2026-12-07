@@ -212,7 +212,7 @@ function table(slide, rows, x, y, w, colW, fontPx = 28) {
     s.addText([{ text: b, options: { bold: true } }, { text: t }], { x: X(x + 36), y: X(y + 30), w: X(w - 72), h: X(h - 60), fontFace: FONT, fontSize: 14, color: "FFFFFF", valign: "middle", margin: 0, isTextBox: true, objectName: "Demo step text" });
   });
   text(s, "Real: the course files, the answers, the checks. Simulated: the portal is a stand-in for Brightspace.", { x: 128, y: 820, w: 1664, h: 40, fontSize: 12, color: C.brandSoft });
-  s.addNotes("Say out loud: the portal is a stand-in for Brightspace, but the course files, the AI answers and the checks are real. Follow the demo script exactly, in this order. We ran it three times before class; this is a typical run. Answers take 15 to 20 seconds, so explain the citations while the dots show. If the AI is slow or down, switch to the screen recording.");
+  s.addNotes("Say out loud: the portal is a stand-in for Brightspace, but the course files, the AI answers and the checks are real. Follow the demo script exactly, in this order. We ran it three times before class; this is a typical run. Answers take 15 to 20 seconds, so explain the citations while the dots show. If the AI is slow or down, skip step 1 and carry on with steps 2 to 4, which run on this computer without the AI.");
 }
 
 // ---- 9. Tested -------------------------------------------------------------------------------------
