@@ -49,7 +49,7 @@ If you don't know: *"We don't know, but what we can tell you is… We'll check a
 - The student owns their work: it refuses to write graded assignments, and that check runs before the AI sees the question.
 - It never grades, never gives personal financial advice (the calculators are labelled as learning tools), and sends distress to people: the instructor, advising, counselling, and 9-8-8 in a crisis.
 
-## 5. "Why not just hire more TAs or hold more office hours?"
+## 5. "Why not just hire more TAs or hold more office hours?" · Yasamin answers
 
 **Repeat:** "So the question is why software, not people."
 

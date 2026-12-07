@@ -13,4 +13,7 @@ A group project for MOS 2198A.
   up", the insurance suicide clause) are no longer refused, while distress and crisis messages are still referred.
   Built with Claude Code (AI) generating the code and tests; Spencer chose the fixes, reviewed and tested them.
   Also signed chat history, so only conversation turns the server produced reach the model.
-- Yasamin: [CONFIRM: Yasamin's contribution].
+- Yasamin (yasamin1721): the problem, gap and ask sections of the presentation; the retention statistic
+  (Western's Facts & Figures) and the pilot's 20% stop number; student-facing guides (`STUDENT-QUICK-START.md`,
+  `STUDENT-FEATURE-GUIDE.md`, `STUDENT-TIPS.md`); a student feedback survey (`STUDENT-FEEDBACK-SURVEY.md`);
+  `FUTURE-IMPROVEMENTS.md`; and the poster (`student-success-poster.png`).

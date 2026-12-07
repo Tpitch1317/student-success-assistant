@@ -8,7 +8,7 @@ MOS 2198A Final Project (group) · Taylor, Yifan, Spencer and Yasamin [CONFIRM: 
 
 ## 1. The problem
 
-**Students rarely fail a course overnight; they fall behind a little at a time.** A typical student juggles five courses, each with its own deadlines, slides and announcements in the learning portal. A missed reading turns into a weak quiz, then a rushed assignment, and by the time anyone notices, catching up feels impossible. Some of those students leave the university. [CONFIRM: add one statistic you have checked yourself, for example Western's first-to-second-year retention rate from Western's *Facts & Figures*, with the source.]
+**Students rarely fail a course overnight; they fall behind a little at a time.** A typical student juggles five courses, each with its own deadlines, slides and announcements in the learning portal. A missed reading turns into a weak quiz, then a rushed assignment, and by the time anyone notices, catching up feels impossible. Some of those students leave the university. At Western, the first-to-second-year retention rate was 92.6% in 2023–24 (Western University, *Facts & Figures*, uwo.ca/about/whoweare/facts.html), so about 7 in every 100 first-year students do not return for second year.
 
 **Why it matters to the university.** Every student who leaves takes their remaining tuition with them, and universities already pay for advising and student-success services to prevent it. Those services are human and limited: an advisor usually hears about a struggling student only after the problems show up in grades.
 
@@ -171,4 +171,4 @@ This is a group project by Taylor, Yifan, Spencer and Yasamin [CONFIRM: full nam
 | Taylor | Scope and design decisions, loading the course, the core assistant (search, citations, guardrails, memory), study sheets, flashcards, the 20 calculators, the portal and its design system, testing (31 test conversations and 26 scenarios), the cost model and the report draft |
 | Yifan | Student-added courses and file uploads ("+ Add a course", Add files, Remove this course), with default guardrails for those courses and search fixes for small courses and long Word or text files |
 | Spencer | Windows support; guardrail fixes so ordinary finance questions ("panic selling", the Great Depression, the life-insurance suicide clause) are no longer refused, while distress is still referred and graded work split across messages is refused; signed chat history, so a faked earlier message can't reach the AI |
-| Yasamin | [CONFIRM: Yasamin's contribution] |
+| Yasamin | The problem, gap and ask sections of the presentation, which she wrote and presents; the retention statistic and its source; the pilot's 20% stop number; student-facing guides (a quick-start guide with an FAQ, a feature guide and study tips); a student feedback survey (Google Forms); a list of future improvements; and the poster |

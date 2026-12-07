@@ -88,9 +88,9 @@ function table(slide, rows, x, y, w, colW, fontPx = 28) {
   card(s, 128, y, w, h, [{ t: "Five courses, five schedules", size: 40, bold: true, color: C.ink, after: 10 }, { t: "Deadlines, slides and announcements are scattered across the portal.", size: 28, color: C.muted }]);
   card(s, 128 + w + g, y, w, h, [{ t: "Small slips pile up", size: 40, bold: true, color: C.ink, after: 10 }, { t: "A missed reading becomes a weak quiz, then a rushed assignment.", size: 28, color: C.muted }]);
   card(s, 128 + 2 * (w + g), y, w, h, [{ t: "Help arrives late", size: 40, bold: true, color: C.ink, after: 10 }, { t: "Advisors usually hear about it only once grades drop, when catching up feels impossible.", size: 28, color: C.brandInk }], { fill: C.brandSoft, line: C.brandLine });
-  text(s, "[CONFIRM: one statistic you have checked, e.g. Western's first-year retention rate, with source]", { x: 128, y: 720, w: 1664, h: 130, fontSize: 20, color: C.ink, lineSpacingMultiple: 1.2 });
+  text(s, "92.6% of Western's first-year students return for second year (Facts & Figures, 2023–24 data).", { x: 128, y: 720, w: 1664, h: 130, fontSize: 20, color: C.ink, lineSpacingMultiple: 1.2 });
   footer(s, "Student Success Assistant");
-  s.addNotes("Students don't usually fail all at once. They juggle five courses, miss one reading, then a quiz goes badly, and it snowballs. By the time an advisor hears about it, it's often too late. Every student who leaves takes their remaining tuition with them. [Say your checked statistic here.]");
+  s.addNotes("Students don't usually fail all at once. They juggle five courses, miss one reading, then a quiz goes badly, and it snowballs. By the time an advisor hears about it, it's often too late. Every student who leaves takes their remaining tuition with them. At Western, the first-to-second-year retention rate was 92.6% in 2023–24, so not every first-year student continues into second year.");
 }
 
 // ---- 3. One student, one night ---------------------------------------------------------------------
@@ -309,10 +309,10 @@ function table(slide, rows, x, y, w, colW, fontPx = 28) {
   eyebrow(s, "The ask", 270, C.gold);
   text(s, "Run a one-term pilot in MOS 2277A", { x: 128, y: 320, w: 1664, h: 100, fontSize: 36, bold: true, color: "FFFFFF", objectName: "Title" });
   const w = 533, g = 32, y = 470, h = 190;
-  [["Next step", "One course, one term, students opt in"], ["Measure", "Weekly users, and final grades against last year's class"], ["Stop number", "Fewer than [__]% of students using it by week 4"]]
+  [["Next step", "One course, one term, students opt in"], ["Measure", "Weekly users, and final grades against last year's class"], ["Stop number", "Fewer than 20% of students using it by week 4"]]
     .forEach(([tag, p], i) => card(s, 128 + i * (w + g), y, w, h, [{ t: tag.toUpperCase(), size: 24, bold: true, color: C.gold, after: 8 }, { t: p, size: 32, color: "FFFFFF" }], { fill: C.violetCard, line: C.violetLine, pad: 32 }));
   text(s, "Questions? · Taylor, Yifan, Spencer and Yasamin", { x: 128, y: 720, w: 1664, h: 40, fontSize: 12, color: C.brandSoft });
-  s.addNotes("Our ask is simple: a one-term pilot in this course. Students opt in. Each week we count how many use it, and at the end we compare final grades with last year's class. If fewer than [your number] percent are using it by week four, we stop. Thank you, we're happy to take questions.");
+  s.addNotes("Our ask is simple: a one-term pilot in this course. Students opt in. Each week we count how many use it, and at the end we compare final grades with last year's class. If fewer than 20 percent are using it by week four, we stop. Thank you, we're happy to take questions.");
 }
 
 pres.writeFile({ fileName: OUT }).then((f) => console.log("wrote", f));

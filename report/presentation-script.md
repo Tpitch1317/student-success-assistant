@@ -7,7 +7,7 @@ About **12 minutes** for 14 slides, then questions. [CONFIRM: the time limit for
 | Presenter | Slides | Why |
 |---|---|---|
 | Taylor | 1 Cover, 5 Solution, 6 How it works, 8 Live demo | Built the core assistant and drives the demo |
-| Yasamin | 2 Problem, 3 One student, 4 The gap, 14 The ask | Opens with the problem and closes with the ask [CONFIRM] |
+| Yasamin | 2 Problem, 3 One student, 4 The gap, 14 The ask | Opens with the problem and closes with the ask |
 | Yifan | 7 Tools, 10 Return, 11 Value to the university, 12 Profit model | Built student course upload; takes the money section |
 | Spencer | 9 Tested, 13 Risks and guardrails | Built the guardrail and security fixes |
 
@@ -23,19 +23,17 @@ About **12 minutes** for 14 slides, then questions. [CONFIRM: the time limit for
 
 ## 2. The problem · Yasamin · 0:45
 
-**Say:** "Students rarely fail a course overnight. They fall behind a little at a time. A student juggles **five courses, five schedules**. One missed reading turns into a weak quiz, then a rushed assignment. And help arrives late: advisors usually hear about it only once grades drop, when catching up feels impossible."
+**Say:** "Students rarely fail a course overnight. They usually fall behind little by little. A student might be managing **five different courses**, each with its own schedule, deadlines, slides and assignments. Missing just one reading can lead to a weak quiz, followed by a rushed assignment. Another problem is that students often don't get help early enough. Advisors may only notice something is wrong once grades start dropping, when catching up becomes much harder. At Western, the first-to-second-year retention rate was **92.6%** in 2023–2024. This shows that not every first-year student continues into second year. Our goal is to help students stay organized, get support earlier, and avoid falling behind in the first place."
 
-**Say the statistic:** [CONFIRM: one statistic you have checked, e.g. Western's first-year retention rate, with its source.]
+Source for the statistic: Western University, *Facts & Figures* (2023–24 data), uwo.ca/about/whoweare/facts.html.
 
 ## 3. One student, one night · Yasamin · 0:45
 
-**Do:** point to the "Illustrative scene" label.
-
-**Say:** "Picture one student on a **Sunday night at 10 PM** before the exam. Today, they scroll a **92-slide** tax deck hunting for one table, give up, and ask a general chatbot that answers from the internet, not from this course. With our assistant, they open the Chapter 4 study sheet, tap **'slide 36'** to see the instructor's own tax table, and try the numbers in the tax calculator. The scene is made up; the deck, the slide and the calculator are real."
+**Say:** "Imagine being a student studying on a Sunday night at 10 PM. You need to find Ontario tax rates, but they're buried in a 92-slide lecture deck. After struggling to find them, you might turn to a general chatbot that gives answers from the internet instead of your actual course material. Our Student Success Assistant makes this easier. Students can open the Chapter 4 study sheet, go directly to slide 36 to view the instructor's tax table, and use the built-in calculator to practise with their own income. This saves time and makes studying more organized, practical and course-specific."
 
 ## 4. The gap · Yasamin · 0:30
 
-**Say:** "Students already have ChatGPT, so why build this? Because general chatbots **aren't grounded** in the course, they **will write your graded assignment**, and they have **no idea what's due this week**. That's the gap: help that knows this course and stays honest."
+**Say:** "Students already have access to ChatGPT, so what makes our assistant different? General chatbots aren't connected to the course material, may complete graded assignments instead of supporting learning, and don't know students' deadlines or what's coming up. Our assistant fills that gap by providing course-specific support, encouraging academic integrity, and helping students stay on track."
 
 **Hand off:** "Taylor will show you what we built."
 
@@ -104,9 +102,7 @@ About **12 minutes** for 14 slides, then questions. [CONFIRM: the time limit for
 
 ## 14. The ask · Yasamin · 0:30
 
-**Say:** "Our ask is simple: **run a one-term pilot in MOS 2277A.** Students opt in. Each week we count how many use it, and at the end we compare final grades with last year's class. If fewer than **[__] percent** of students are using it by week 4, we stop. Thank you. We're happy to take questions."
-
-[CONFIRM: the stop number on this slide.]
+**Say:** "Approve a one-term pilot of the Student Success Assistant in MOS 2277A. Students would opt in, so participation would be completely voluntary. Each week, we would track how many students actively use it, and at the end of the term, compare their final grades with last year's class. We propose a minimum target of **20%** student usage by week four. If usage falls below that target, we would stop and reassess the pilot. Thank you. We're happy to answer any questions."
 
 ---
 
