@@ -17,7 +17,7 @@ About **12 minutes** for 14 slides, then questions. [CONFIRM: the time limit for
 
 ## 1. Cover · Taylor · 0:30
 
-**Say:** "Hi, we're Taylor, Yifan, Spencer and Yasamin. Our project is the **Student Success Assistant**: an AI study companion built to sit inside Brightspace as an add-on. It answers only from your course, and it never does your graded work for you. We'll cover the problem, how it works, a live demo, and what it costs and earns."
+**Say:** "Hi, our project is the **Student Success Assistant**: an AI study companion built to sit inside Brightspace as an add-on. It answers only from your course, and it never does your graded work for you. We'll cover the problem, how it works, a live demo, and what it costs and earns."
 
 **Hand off:** "Yasamin will start with the problem."
 
@@ -86,7 +86,7 @@ About **12 minutes** for 14 slides, then questions. [CONFIRM: the time limit for
 
 ## 11. Value to the university · Yifan · 0:45
 
-**Say:** "Here's how it makes the university money. Every student who stays brings in about **three more years of tuition**: roughly **$18,150** each. If the university buys our licence for a 40,000-student campus, that's **$800,000 a year**, so it breaks even by keeping **45 students a year**, about one in 900. Keep **100**, and it's **a million dollars ahead**. It also saves staff time: routine questions go to the assistant, so instructors, TAs and advisors focus on the students who need a person."
+**Say:** "Here's how it makes the university money. Every student who stays brings in about **three more years of tuition**: roughly **$18,150** each. If the university buys our licence for a 40,000-student campus, that's **$800,000 a year**, so it breaks even by keeping **45 students a year**, about one in 900. Keep **100**, and it's **a million dollars ahead**. It also saves staff time: routine questions go to the assistant, so instructors, TAs and advisors focus on the students who need a real person."
 
 [CONFIRM: the tuition figure before presenting.]
 
