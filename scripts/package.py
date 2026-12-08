@@ -11,7 +11,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 INCLUDE_DIRS = ["agent", "web", "design", "scripts", "tests", "evals", "cost", "report", "docs"]
-INCLUDE_FILES = ["README.md", "CONTRIBUTING.md", "CONTRIBUTORS.md", "requirements.txt", "persona.md", ".env.example", ".gitignore"]
+INCLUDE_FILES = ["README.md", "CONTRIBUTING.md", "CONTRIBUTORS.md", "requirements.txt", "persona.md", ".env.example", ".gitignore",
+                 "STUDENT-QUICK-START.md", "STUDENT-FEATURE-GUIDE.md", "STUDENT-TIPS.md", "STUDENT-FEEDBACK-SURVEY.md",
+                 "FUTURE-IMPROVEMENTS.md", "student-success-poster.png"]
 COURSE_FILES = ["courses/mos2277a/course.yaml", "courses/mos2277a/deadlines.yaml", "courses/mos2277a/tools.json"]
 SAMPLE_MATERIALS = [
     "courses/mos2277a/materials/MOS2277_mos2277a_570_2026-27_hawn.pdf",
