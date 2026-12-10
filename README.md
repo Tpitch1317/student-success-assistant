@@ -107,3 +107,11 @@ python3 scripts/tokens_to_css.py design/tokens.json web/tokens.css fonts/PlusJak
 
 `web/ssa.css` holds the component styles (`ssa-` classes); `web/style.css` only lays out the portal.
 Plus Jakarta Sans is bundled in `web/fonts/` under the SIL Open Font License (`web/fonts/OFL.txt`).
+
+## Student Resources
+
+- [Student Quick-Start Guide](STUDENT-QUICK-START.md)
+- [Student Feature Guide](STUDENT-FEATURE-GUIDE.md)
+- [Student Tips](STUDENT-TIPS.md)
+- [Student Feedback Survey](https://docs.google.com/forms/d/e/1FAIpQLSeYAWOB-hxNfJMhHvDqexIc9p4cFAvv66tg3j4mCytdrNGTXA/viewform)
+- [Future Improvements](FUTURE-IMPROVEMENTS.md)
